@@ -75,6 +75,25 @@ export function performanceOf(s: Snapshot) {
     above,
   };
 }
+export function accounting(
+  report: Snapshot["reporting"],
+  cfg: Partial<Settings>,
+) {
+  const cost =
+    cfg.costGBP ??
+    (report?.minutes!=null && report.chargesGBP!=null
+      ? Math.round(
+          (report.chargesGBP + (cfg.rateGBP ?? 0) * report.minutes) * 100,
+        ) / 100
+      : undefined);
+  const revenue = cfg.revenueGBP ?? report?.revenueGBP;
+  return {
+    cost,
+    revenue,
+    cash: cost != null && revenue != null ? revenue - cost : undefined,
+    eligible: cfg.eligibleHours ?? report?.watchHours,
+  };
+}
 export default function Overview({
   snapshot: s,
   settings: cfg,
@@ -106,10 +125,30 @@ export default function Overview({
   const top = ranked.slice(0, 3),
     share = sum(top, (x) => x.publicViews);
   const hours = sum(videos, (x) => x.estimatedMinutesWatched);
-  const cash =
-    cfg.costGBP != null && cfg.revenueGBP != null
-      ? cfg.revenueGBP - cfg.costGBP
-      : undefined;
+  const report = s.reporting;
+  const { cost, revenue, cash, eligible } = accounting(report, cfg);
+  const platforms = ["YouTube", "Instagram", "Facebook", "TikTok"];
+  const byEpisode = videos.map((v) => ({
+    ...report?.episodes[v.number],
+    youtube: v.publicViews,
+  }));
+  const comparison = platforms.map((name) => {
+    const key = name.toLowerCase();
+    const rows = videos
+      .flatMap((v, i) => {
+        const count = (byEpisode[i] as Record<string, number | null>)[key];
+        return count == null ? [] : [{ v, count }];
+      })
+      .sort((a, b) => b.count - a.count);
+    return { name, rows };
+  });
+  const leader = comparison.find(
+    (c) =>
+      c.name !== "YouTube" &&
+      c.rows.length === videos.length &&
+      c.rows[0]?.count > 0 &&
+      c.rows[0].count > c.rows[1]?.count,
+  );
   const baseline = views != null && growth != null ? views - growth : 0;
   const weakest = ranked.at(-1);
   const eps = (list: Video[]) =>
@@ -325,6 +364,24 @@ export default function Overview({
                 ? "Awaiting history"
                 : "No increase in 24h"}
           </p>
+          {report && (
+            <p>
+              {leader
+                ? "Episode " +
+                  leader.rows[0].v.number +
+                  " leads on " +
+                  leader.name +
+                  " with " +
+                  fmt(leader.rows[0].count) +
+                  " views. " +
+                  (leader.rows[0].count < 100
+                    ? "Check again after more plays before changing the format."
+                    : leaders.includes(leader.rows[0].v)
+                      ? "It also leads on YouTube. Test a follow-up with a fresh example."
+                      : "Compare its opening with the YouTube leader before adapting another lesson.")
+                : "Wait for a clear lead in the social reports before choosing a platform-specific follow-up."}
+            </p>
+          )}
           <small>
             Estimated net changes from syncs. Growth percentage needs a non-zero
             starting count.
@@ -379,6 +436,67 @@ export default function Overview({
             individual post audiences, which can overlap. A dash means
             unavailable.
           </small>
+          {report && (
+            <>
+              <details>
+                <summary>Compare full lessons</summary>
+                <div className="comparison">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Ep</th>
+                        {platforms.map((name) => (
+                          <th key={name}>{name}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {videos.map((v, i) => (
+                        <tr key={v.video}>
+                          <th>{v.number}</th>
+                          {platforms.map((name) => (
+                            <td key={name}>
+                              {fmt(
+                                (byEpisode[i] as Record<string, number | null>)[
+                                  name.toLowerCase()
+                                ],
+                              )}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <small>
+                  Lifetime views by episode. Platforms count plays differently.
+                  Split parts are added together. Shorts are excluded.
+                </small>
+                {comparison.map(({ name, rows }) => (
+                  <p key={name}>
+                    {name} · {rows.length} of {videos.length} reported
+                    {rows[0]?.count > 0
+                      ? " · Top " +
+                        eps(
+                          rows
+                            .filter((r) => r.count === rows[0].count)
+                            .map((r) => r.v),
+                        )
+                      : ""}
+                  </p>
+                ))}
+              </details>
+              <details>
+                <summary>Reporting connections</summary>
+                <p>Buffer · {report.buffer}</p>
+                {Object.entries(report.sources).map(([name, status]) => (
+                  <p key={name}>
+                    {name} · {status}
+                  </p>
+                ))}
+              </details>
+            </>
+          )}
         </section>
         <section>
           <div className="stripe">
@@ -391,7 +509,13 @@ export default function Overview({
           {(
             [
               ["Subscribers", s.subscribers, 1000],
-              ["Valid public hours · 12 months", cfg.eligibleHours, 4000],
+              [
+                cfg.eligibleHours != null
+                  ? "Earn hours · manual"
+                  : "Est. watch hours · 365 days",
+                eligible,
+                4000,
+              ],
             ] as const
           ).map(([label, n, goal]) => (
             <div key={label} className="goal">
@@ -405,12 +529,27 @@ export default function Overview({
             </div>
           ))}
           <div className="numbers">
-            {metric("Cost", gbp(cfg.costGBP))}
-            {metric("Revenue", gbp(cfg.revenueGBP))}
+            {metric("Cost", gbp(cost))}
+            {metric("Revenue", gbp(revenue))}
             {metric("Net", gbp(cash))}
           </div>
           <small>
-            Costs, revenue and valid hours use manual totals in Settings.{" "}
+            {cfg.costGBP != null
+              ? "Manual cost. "
+              : report?.minutes!=null && report.chargesGBP!=null
+                ? "Recorded costs for " +
+                  fmt(report.minutes) +
+                  " finished minutes" +
+                  (cfg.rateGBP != null
+                    ? " at " + gbp(cfg.rateGBP) + "/min plus logged charges. "
+                    : " plus logged charges. Unmetered costs excluded. ")
+                : "Waiting for cost records. "}
+            {cfg.revenueGBP != null
+              ? "Manual revenue. "
+              : report?.revenueStatus}{" "}
+            {report?.checked && <>Checked {when(report.checked)}. </>}
+            {cfg.eligibleHours == null &&
+              "Watch time is an estimate for tracked public lessons. Verify qualifying hours in YouTube Earn. "}
             <a
               href="https://support.google.com/youtube/answer/72851?hl=en"
               target="_blank"

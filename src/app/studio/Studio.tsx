@@ -45,7 +45,7 @@ export type Video = {
   production: string;
 };
 export type Settings = {
-  costGBP?: number; revenueGBP?: number; eligibleHours?:number;
+  rateGBP?:number; costGBP?: number; revenueGBP?: number; eligibleHours?:number;
   frequency: string;
   approval: string;
   paused: boolean;
@@ -55,6 +55,12 @@ export type Settings = {
   telegram: boolean;
 };
 export type Snapshot = {
+  reporting?: {
+    revenueGBP?:number; watchHours?:number; checked?:string; start?:string;
+    minutes:number|null; chargesGBP:number|null; buffer:string; revenueStatus:string;
+    sources:Record<string,string>; episodes:Record<string,Record<string,number>>;
+    reach?:Record<string,number>;
+  };
   extra?:Partial<Record<"day"|"week"|"socialViews"|"socialReach"|"socialCount",Record<string,number>|null>>;
   social?: { checked: string; channels: Record<string,string> } | null;
   videos: Video[];
@@ -708,9 +714,9 @@ export default function Studio({
                     </label>
                   ))}
                   <h3>Monetisation and costs</h3>
-                  <p>Enter channel totals to date and valid public watch hours from YouTube Studio’s Earn tab. Clear unknown figures. These values are updated manually.</p>
+                  <p>Optional overrides for production cost, revenue and YouTube Earn hours. Clear an override to resume automatic estimates. Set a rate to include production time in your costs.</p>
                   <div className="fields">
-                    {(["costGBP","revenueGBP","eligibleHours"] as const).map((k,i)=><label key={k}>{["Production cost (£)","Revenue (£)","Valid hours (12 months)"][i]}
+                    {(["costGBP","revenueGBP","eligibleHours","rateGBP"] as const).map((k,i)=><label key={k}>{["Production cost (£)","Revenue (£)","Valid hours (12 months)","Cost per finished minute (£)"][i]}
                     <input type="number" min="0" step="0.01" placeholder="Unknown" value={cfg[k]??""} onChange={e=>update({...cfg,[k]:e.target.value===""?undefined:e.target.valueAsNumber})}/></label>)}
                   </div>
                   <button

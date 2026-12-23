@@ -1,4 +1,4 @@
-import {test,expect} from "@jest/globals";
+import { test, expect } from "@jest/globals";
 import { performanceOf } from "./Overview";
 import type { Snapshot, Video } from "./Studio";
 const stats = (videos: Partial<Video>[], extra?: Snapshot["extra"]) =>
@@ -54,4 +54,25 @@ test("incomplete history and unavailable figures are not zeros", () => {
   expect(x.leaders).toHaveLength(0);
   expect(stats([]).avg).toBeUndefined();
   expect(stats([{ publicViews: 0 }]).avg).toBe(0);
+});
+import { accounting } from "./Overview";
+test("production charges, rate, explicit zeros and pending revenue", () => {
+  const a = {
+    minutes: 100,
+    chargesGBP: 1.25,
+    watchHours: 5,
+    sources: {},
+    episodes: {},
+    buffer: "ok",
+    revenueStatus: "pending",
+  };
+  expect(accounting(a, { rateGBP: 0.025 })).toMatchObject({
+    cost: 3.75,
+    cash: undefined,
+    eligible: 5,
+  });
+  expect(
+    accounting({ ...a, revenueGBP: 7 }, { costGBP: 0, eligibleHours: 0 }),
+  ).toMatchObject({ cash: 7, eligible: 0 });
+  expect(accounting(undefined, {}).cost).toBeUndefined();
 });

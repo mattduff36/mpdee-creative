@@ -417,3 +417,4 @@
 .st main:has(.ov) .line small{font-size:11px}
 }
 @media(max-width:370px){.st .ov section{padding:12px}.st .ov .episode-bars button{flex-basis:24px}.st .ov .numbers small{font-size:10px}.st .ov .schedule button{padding:7px}}
+.st .comparison{overflow-x:auto;margin:12px 0}.st .comparison table{width:100%;font-size:12px;border-collapse:collapse;font-variant-numeric:tabular-nums}.st .comparison th,.st .comparison td{text-align:right;padding:6px 3px;border-bottom:1px solid var(--edge)}.st .comparison tr:first-child td{color:var(--ink)}.st .comparison tbody tr:nth-child(odd){background:#f6f8ff}

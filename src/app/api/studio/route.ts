@@ -29,6 +29,7 @@ const change = z.union([
   z.object({
     kind: z.literal("settings"),
     settings: z.strictObject({
+      rateGBP: z.number().min(0).max(100000).optional(),
       costGBP: z.number().min(0).max(1e9).optional(),
       revenueGBP: z.number().min(0).max(1e9).optional(),
       eligibleHours: z.number().min(0).max(1e9).optional(),
