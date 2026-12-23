@@ -13,13 +13,15 @@ import {
   LogOut,
   Mail,
   Radio,
-  Plus,
+
   Play,
   ChevronRight,
   Check,
-  CalendarDays,
+
 } from "lucide-react";
-type Video = {
+import Overview from "./Overview";
+export type Video = {
+  views?:number; subscribersGained?:number;
   number: string;
   video: string;
   title: string;
@@ -42,7 +44,8 @@ type Video = {
   duration: string;
   production: string;
 };
-type Settings = {
+export type Settings = {
+  costGBP?: number; revenueGBP?: number; eligibleHours?:number;
   frequency: string;
   approval: string;
   paused: boolean;
@@ -51,7 +54,8 @@ type Settings = {
   email: boolean;
   telegram: boolean;
 };
-type Snapshot = {
+export type Snapshot = {
+  extra?:Partial<Record<"day"|"week"|"socialViews"|"socialReach"|"socialCount",Record<string,number>|null>>;
   social?: { checked: string; channels: Record<string,string> } | null;
   videos: Video[];
   asof: string;
@@ -272,7 +276,7 @@ export default function Studio({
     v = vs.find((v) => v.video === selected),
     cfg = draft || data?.settings;
   const online = data?.seen && Date.now() - Date.parse(data.seen) < 35 * 60000;
-  const mins = total(vs, "estimatedMinutesWatched");
+
   const top = [...vs].sort(
     (a, b) => (b.publicViews || 0) - (a.publicViews || 0),
   );
@@ -349,39 +353,7 @@ export default function Studio({
           <>
             {page === 0 && (
               <>
-                <section className="hero">
-                  <div>
-                    <small>@MPDEEStudio</small>
-                    <h2>
-                      {vs.filter((x) => x.visibility === "public").length}{" "}
-                      published episodes
-                    </h2>
-                    <p>
-                      <CalendarDays size={18} />{" "}
-                      {data.settings.paused
-                        ? "Production paused"
-                        : "Next production · " + when(s?.nextRun)}
-                    </p>
-                  </div>
-                  <button onClick={() => navigate(2)}>
-                    <Plus size={18} />
-                    New episode
-                  </button>
-                </section>
-                <div className="stats">
-                  {stat(
-                    "Video views",
-                    val(total(vs, "publicViews")),
-                    "Across tracked uploads",
-                  )}
-                  {stat("Subscribers", val(s?.subscribers), "Channel total")}
-                  {stat(
-                    "Watch hours",
-                    val(mins == null ? null : mins / 60),
-                    "Analytics report",
-                  )}
-                  {stat("Revenue", "—", "Monetisation unavailable")}
-                </div>
+                {s && <Overview snapshot={s} settings={data.settings} navigate={navigate} when={when}/>}
                 <div className="line">
                   <h2>Latest episodes</h2>
                   <button onClick={() => navigate(1)}>
@@ -735,6 +707,12 @@ export default function Studio({
                       }
                     </label>
                   ))}
+                  <h3>Monetisation and costs</h3>
+                  <p>Enter channel totals to date and valid public watch hours from YouTube Studio’s Earn tab. Clear unknown figures. These values are updated manually.</p>
+                  <div className="fields">
+                    {(["costGBP","revenueGBP","eligibleHours"] as const).map((k,i)=><label key={k}>{["Production cost (£)","Revenue (£)","Valid hours (12 months)"][i]}
+                    <input type="number" min="0" step="0.01" placeholder="Unknown" value={cfg[k]??""} onChange={e=>update({...cfg,[k]:e.target.value===""?undefined:e.target.valueAsNumber})}/></label>)}
+                  </div>
                   <button
                     disabled={busy || !draft}
                     className="primary"

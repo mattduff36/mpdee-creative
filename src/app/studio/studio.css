@@ -353,3 +353,67 @@
     font-size: 13px;
   }
 }
+
+/* Overview */
+.st .ov {display:grid;gap:15px;margin:0 0 20px;grid-template-columns:minmax(0,1fr)}
+.st .ovgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.st .ov section{min-width:0;margin:0;padding:20px 23px}
+.st .ov h2,.st .ov .stripe{display:flex;align-items:center;gap:7px}
+.st .ov .stripe{justify-content:space-between;flex-wrap:wrap}
+.st .ov h2{font-size:19px;margin:0;letter-spacing:-.035em}
+.st .ov h2 svg{color:#3153d9}
+.st .ov .summary{display:block;min-height:0;padding:20px 28px}
+.st .summary .stripe{font-size:13px;font-weight:700;border-bottom:1px solid #ffffff42;padding-bottom:11px}
+.st .summary .stripe span+span{background:#ffffff24;border-radius:7px;padding:3px 10px}
+.st .numbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:15px 0;gap:10px}
+.st .numbers.two{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.st .ov strong{display:block;font-weight:800}
+.st .numbers strong{font-size:clamp(18px,2vw,25px);letter-spacing:-.04em}
+.st .summary .numbers{margin:12px 0 0}
+.st .summary .numbers>div+div{border-left:1px solid #ffffff47;padding-left:10%}
+.st .summary strong{font-size:clamp(26px,3vw,38px);line-height:1.3}
+.st .ov button:not(.primary){background:transparent;color:#2746c9;border:0;min-height:34px;padding:0;gap:4px;font-size:13px}
+.st .ov .episode-bars{display:flex;align-items:end;overflow-x:auto;height:177px;padding:0 0 5px;margin:9px 0;background:repeating-linear-gradient(0deg,transparent 0 35px,#e8ebf6 35px 36px)}
+.st .ov .episode-bars button{min-width:0;flex:1 0 28px;height:100%;justify-content:end;flex-direction:column;gap:4px;font-size:12px}
+.st .ov .episode-bars button:hover,.st .ov .winner:hover{background:#f4f6ff}
+.st .ov .episode-bars strong{white-space:nowrap;font-size:11px}
+.st .ov .episode-bars i{display:block;width:60%;max-width:38px;min-height:2px;border-radius:5px 5px 1px 1px;background:#ced8fd}
+.st .ov .episode-bars i.high{background:#8da2f7}
+.st .ov .episode-bars i.peak{background:#294bde}
+.st .ov .foot{border-top:1px solid var(--edge);padding-top:10px}
+.st .ov button.winner,.st .ov details button{width:100%;display:grid;grid-template-columns:25% minmax(0,1fr) auto;gap:12px;color:var(--ink);text-align:left;margin:9px 0;line-height:1.32}
+.st .ov .winner img{width:100%;max-height:59px;aspect-ratio:16/9;object-fit:cover;border-radius:7px}
+.st .ov .winner strong{font-size:16px}
+.st .clip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.st .rail,.st .rail i{display:block;height:5px;border-radius:5px;background:#edf0fa;margin-top:6px}
+.st .rail i{background:#849af7}
+.st .winner:first-of-type i{background:#294bde}
+.st .ov .schedule{padding:12px 20px}
+.st .ov .insights{background:linear-gradient(105deg,#edf1ff,#f6f3ff);border-color:#d6dcf9}
+.st .ov p{margin:9px 0;font-size:14px;line-height:1.55;color:#303854}
+.st .ov details{margin:12px 0}
+.st .ov summary,.st .ov a{color:#2346ca;font-weight:750;cursor:pointer;font-size:13px}
+.st .ov .platform{display:grid;grid-template-columns:1.5fr repeat(3,1fr);text-align:right;gap:12px 5px;margin:15px 0;font-size:14px}
+.st .platform div{display:contents}
+.st .platform b,.st .platform small:first-child{text-align:left}
+.st .goal{margin-top:11px;font-size:13px}
+.st .goal progress{width:100%;accent-color:#294bde;height:10px}
+@media(max-width:800px){
+.st .ovgrid{grid-template-columns:minmax(0,1fr);gap:12px}
+.st .ov{gap:12px}
+.st .ov section,.st .ov .summary{padding:14px 16px}
+.st .ov h2{font-size:16px}
+.st .ov .episode-bars{height:129px;margin:3px 0 6px}
+.st .ov .foot{padding-top:7px}
+.st .ov button.winner{font-size:12px;gap:9px}
+.st .ov .winner img{max-height:54px}
+.st .ov .schedule{padding:12px 14px}
+.st .ov small,.st .ov .stripe button{font-size:11.5px}
+.st .ov .summary .stripe{font-size:12px;padding-bottom:8px}
+.st .summary .numbers{margin-top:8px}
+.st main:has(.ov) nav{padding:14px 0 0}
+.st main:has(.ov) .line{padding:11px 0}
+.st main:has(.ov) h1{font-size:29px}
+.st main:has(.ov) .line small{font-size:11px}
+}
+@media(max-width:370px){.st .ov section{padding:12px}.st .ov .episode-bars button{flex-basis:24px}.st .ov .numbers small{font-size:10px}.st .ov .schedule button{padding:7px}}
