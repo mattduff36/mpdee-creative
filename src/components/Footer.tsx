@@ -69,6 +69,7 @@ const Footer = () => {
               Support <Arrow />
             </a>
           </div>
+          <a href="/studio">Studio Login</a>
           <a href="#main-content">Back to top</a>
         </div>
       </div>

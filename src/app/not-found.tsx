@@ -1,3 +1,4 @@
+import Layout from '@/components/Layout';
 import Link from 'next/link';
 
 const sections = [
@@ -9,7 +10,7 @@ const sections = [
 
 export default function NotFound() {
   return (
-    <section className="container page-intro not-found">
+    <Layout><section className="container page-intro not-found">
       <span className="eyebrow">404 / Page not found</span>
       <h1>
         This page
@@ -31,6 +32,6 @@ export default function NotFound() {
       <Link href="/" className="button button-dark">
         Back to the homepage
       </Link>
-    </section>
+    </section></Layout>
   );
 }

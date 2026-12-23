@@ -1,0 +1,355 @@
+.st {
+  --edge: #e1e4ee;
+  --ink: #171a37;
+  --muted: #59617b;
+  min-height: 100vh;
+  background: #f5f6fb;
+  color: var(--ink);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.st main,
+.st header > div {
+  width: min(1140px, 92%);
+  margin: auto;
+  padding-bottom: 48px;
+}
+.st header {
+  background: white;
+  border-bottom: 1px solid var(--edge);
+}
+.st header > div,
+.st .line,
+.st .hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 18px 0;
+}
+.st .stbrand,
+.st .tools,
+.st nav,
+.st .hero p,
+.st button,
+.st .primary,
+.st .tick {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.st .stbrand {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  gap: 5px;
+}
+.stbrand span {
+  font-weight: 500;
+  color: #505a77;
+}
+.stbrand i {
+  background: linear-gradient(125deg, #174ae5, #913bd9);
+  color: white;
+  padding: 7px;
+  border-radius: 12px;
+  margin-right: 5px;
+}
+.st .tools {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.st button,
+.st .primary {
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  justify-content: center;
+  padding: 10px 15px;
+  min-height: 44px;
+  background: white;
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 14px;
+}
+.st button:hover {
+  border-color: #536be2;
+  color: #1942d0;
+}
+.st button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.st .primary,
+.st .primary:hover,
+.st nav button[aria-pressed="true"] {
+  color: white;
+  background: #244bde;
+  border-color: transparent;
+}
+.st nav {
+  padding: 23px 0 6px;
+  gap: 5px;
+}
+.st nav button {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+.st h1 {
+  font-size: clamp(34px, 5vw, 50px);
+  font-weight: 800;
+}
+.st h2 {
+  font-size: 26px;
+  margin: 9px 0 14px;
+  letter-spacing: -0.04em;
+  font-weight: 750;
+}
+.st h3 {
+  font-size: 18px;
+  line-height: 1.35;
+  letter-spacing: -0.025em;
+  margin: 6px 0;
+}
+.st small {
+  font-weight: 650;
+  color: var(--muted);
+  font-size: 13px;
+}
+.st section,
+.st .metric,
+.st .covers button {
+  background: white;
+  border-radius: 19px;
+  padding: clamp(18px, 3vw, 30px);
+  border: 1px solid var(--edge);
+  margin: 0 0 18px;
+  box-shadow: 0 4px 12px #24359404;
+}
+.st .hero {
+  background:
+    radial-gradient(ellipse at 75% 160%, #b778fa, transparent 55%),
+    linear-gradient(112deg, #102268, #244bde 55%, #6427bf);
+  color: white;
+  border: none;
+  padding: 34px;
+}
+.st .hero h2 {
+  font-size: clamp(28px, 4vw, 40px);
+}
+.st .hero small,
+.st .hero p {
+  color: #eff2ff;
+}
+.st .stats,
+.st .covers,
+.st .fields {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 18px 0;
+}
+.st .metric {
+  margin: 0;
+  padding: 19px;
+}
+.st .metric strong {
+  display: block;
+  font-size: 32px;
+  letter-spacing: -1px;
+}
+.st .covers {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 0;
+}
+.st .covers button {
+  overflow: hidden;
+  display: block;
+  padding: 0;
+  text-align: left;
+  align-self: start;
+}
+.st .covers button div {
+  padding: 16px;
+}
+.st .covers img {
+  width: 100%;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.st .covers button img {
+  border-radius: 0;
+}
+.st article,
+.st details,
+.st .event {
+  padding: 14px 0;
+  border-top: 1px solid var(--edge);
+}
+.st .event small {
+  display: inline-block;
+  min-width: 128px;
+}
+.st .bar {
+  height: 7px;
+  border-radius: 5px;
+  background: #ecefff;
+  margin: 14px 0;
+}
+.st .bar i,
+.st .plot i {
+  background: linear-gradient(90deg, #2356f2, #983ce3);
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+}
+.st .plot {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  overflow: auto;
+}
+.st .plot div {
+  min-width: 62px;
+  text-align: center;
+}
+.st summary {
+  font-weight: bold;
+  cursor: pointer;
+}
+.st pre {
+  white-space: pre-wrap;
+  font: inherit;
+  line-height: 1.8;
+}
+.st input:not([type="checkbox"]),
+.st select {
+  display: block;
+  padding: 12px;
+  background: white;
+  border: 1px solid #bfc5dd;
+  border-radius: 10px;
+  color: inherit;
+  width: 100%;
+  font-size: 16px;
+  margin: 12px 0;
+}
+.st label {
+  font-weight: 650;
+}
+.st .tick {
+  margin: 12px 0;
+}
+.st input[type="checkbox"] {
+  width: 21px;
+  height: 21px;
+  accent-color: #244bde;
+}
+.st .notice {
+  padding: 12px;
+  background: #fff5d9;
+  border-radius: 12px;
+  color: #604004;
+  margin-bottom: 12px;
+}
+.st section p {
+  margin: 10px 0;
+}
+.st.login {
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 15% 10%, #dce7ff, transparent 53%),
+    radial-gradient(circle at 85% 85%, #eadcff, transparent 53%), #f6f7fd;
+  padding: 18px;
+}
+.st.login section {
+  width: min(450px, 100%);
+  padding: clamp(22px, 5vw, 42px);
+  box-shadow: 0 22px 70px #28346115;
+}
+.st.login h1 {
+  font-size: 38px;
+}
+.st.login button {
+  width: 100%;
+  margin: 14px 0;
+  min-height: 50px;
+}
+.st.login small {
+  display: block;
+  text-align: center;
+  margin-top: 24px;
+}
+.st.login .eyeline {
+  text-align: left;
+  color: #2346c5;
+  letter-spacing: 2px;
+  margin: 38px 0 8px;
+  font-size: 11px;
+}
+@media (max-width: 800px) {
+  .st .stats,
+  .st .fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .st .covers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .st nav {
+    justify-content: space-between;
+    gap: 0;
+  }
+  .st nav button {
+    flex-direction: column;
+    font-size: 11px;
+    padding: 10px 4px;
+    gap: 4px;
+    flex: 1;
+  }
+  .st header small {
+    display: none;
+  }
+  .st .hero {
+    padding: 22px;
+  }
+  .st .line {
+    gap: 5px;
+  }
+  .st .metric {
+    padding: 13px;
+  }
+  .st .tools {
+    gap: 6px;
+  }
+  .st header button {
+    padding: 9px;
+  }
+  .st .stbrand {
+    font-size: 18px;
+  }
+  .st .fields {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 560px) {
+  .st .covers {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .st small {
+    font-size: 12px;
+  }
+  .st nav button {
+    font-size: clamp(9px, 2.8vw, 12px);
+  }
+  .st .metric strong {
+    font-size: 26px;
+  }
+  .st .tools a {
+    font-size: 13px;
+  }
+}

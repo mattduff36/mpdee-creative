@@ -1,0 +1,92 @@
+import { channel, defaults, deny, pool } from "@/lib/studio";
+import { timingSafeEqual } from "crypto";
+import { z } from "zod";
+export const preferredRegion = "lhr1";
+const input = z.object({
+  snapshot: z
+    .object({
+      channel: z.literal(channel),
+      videos: z.array(
+        z
+          .object({
+            video: z.string().regex(/^[\w-]{11}$/),
+            title: z.string(),
+            number: z.string(),
+            publicViews: z.number().nullable(),
+          })
+          .passthrough(),
+      ),
+      asof: z.string(),
+    })
+    .passthrough()
+    .optional(),
+  acks: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        status: z.enum(["received", "running", "completed", "failed"]),
+        message: z.string().max(300),
+      }),
+    )
+    .max(100)
+    .default([]),
+});
+export async function POST(r: Request) {
+  const secret = process.env.STUDIO_SYNC_SECRET;
+  const a = Buffer.from(r.headers.get("authorization") || ""),
+    b = Buffer.from("Bearer " + secret);
+  if (!secret || a.length !== b.length || !timingSafeEqual(a, b)) return deny();
+  const body = input.safeParse(await r.json().catch(() => null));
+  if (!body.success)
+    return Response.json({ error: "Invalid snapshot" }, { status: 400 });
+  const { snapshot, acks } = body.data;
+  const db = await pool().connect();
+  try {
+    await db.query("BEGIN");
+    const {
+      rows: [{ settings }],
+    } = await db.query(
+      "update studio_channel set seen=now(),snapshot=coalesce($2,snapshot) where id=$1 returning settings",
+      [channel, snapshot],
+    );
+    if (snapshot) {
+      const small = {
+        ...snapshot,
+        videos: snapshot.videos.map((v) => ({
+          ...v,
+          thumbs: undefined,
+          script: undefined,
+          description: undefined,
+        })),
+      };
+      await db.query(
+        "insert into studio_history values ($1,current_date,$2) on conflict(channel,day) do update set metrics=excluded.metrics",
+        [channel, small],
+      );
+    }
+    for (const a of acks) {
+      const change = await db.query(
+        "update studio_jobs set status=$2,message=$3,updated=now() where id=$1 and channel=$4 and status in ('queued','received','running') and (status,message) is distinct from ($2,$3) returning kind",
+        [a.id, a.status, a.message, channel],
+      );
+      if (change.rowCount)
+        await db.query(
+          "insert into studio_events(channel,message) values($1,$2)",
+          [channel, change.rows[0].kind + " · " + a.status + " · " + a.message],
+        );
+    }
+    const jobs = (
+      await db.query(
+        "select id,kind,payload from studio_jobs where channel=$1 and status='queued' order by created limit 25",
+        [channel],
+      )
+    ).rows;
+    await db.query("COMMIT");
+    return Response.json({ settings: { ...defaults, ...settings }, jobs });
+  } catch (e) {
+    await db.query("ROLLBACK");
+    throw e;
+  } finally {
+    db.release();
+  }
+}

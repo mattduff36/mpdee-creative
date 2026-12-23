@@ -1,3 +1,5 @@
+import Script from 'next/script';
+import Layout from '@/components/Layout';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import Contact from '@/components/Contact';
@@ -78,6 +80,49 @@ function SectionLabel({ number, children }: { number: string; children: string }
 export default function Home() {
   return (
     <>
+        {/* Cross-Domain Google Analytics */}
+        <Script
+          async
+          src="https://www.googletagmanager.com/gtag/js?id=G-FNQX2LJQQE"
+          strategy="afterInteractive"
+        />
+        <Script id="google-analytics-cross-domain" strategy="afterInteractive">
+          {`
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+            gtag('config', 'G-FNQX2LJQQE', {
+              linker: {
+                domains: ['mpdee.co.uk', 'creative.mpdee.co.uk', 'development.mpdee.co.uk', 'support.mpdee.co.uk']
+              },
+              custom_map: {
+                'custom_parameter_1': 'service_conversion'
+              }
+            });
+            
+            // Track conversions
+            function trackConversion(action) {
+              gtag('event', 'conversion', {
+                'send_to': 'G-FNQX2LJQQE/' + action,
+                'service_type': 'creative',
+                'source_site': 'specialized'
+              });
+            }
+            
+            // Track hub referrals
+            function trackHubReferral() {
+              gtag('event', 'hub_referral', {
+                'service_type': 'creative',
+                'destination': 'hub'
+              });
+            }
+            
+            window.trackConversion = trackConversion;
+            window.trackHubReferral = trackHubReferral;
+          `}
+        </Script>
+        
+    <Layout>
       <section className="hero container" aria-labelledby="hero-title">
         <div className="hero-copy">
           <div className="eyebrow hero-eyebrow">
@@ -297,6 +342,7 @@ export default function Home() {
           <Contact />
         </div>
       </section>
+    </Layout>
     </>
   );
 }

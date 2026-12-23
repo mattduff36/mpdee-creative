@@ -1,3 +1,4 @@
+/** @jest-environment node */
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { NextRequest } from 'next/server';
 import { POST } from '../app/api/contact/route';
@@ -163,7 +164,7 @@ describe('handleContactSubmission', () => {
       json: async () => {
         throw new Error('malformed');
       },
-    }) as Response);
+    }) as unknown as Response);
     const malformed = await handleContactSubmission(validBody(), { ip: '203.0.113.9' });
     expect(malformed.status).toBe(503);
 
