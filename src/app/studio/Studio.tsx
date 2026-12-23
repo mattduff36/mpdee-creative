@@ -52,6 +52,7 @@ type Settings = {
   telegram: boolean;
 };
 type Snapshot = {
+  social?: { checked: string; channels: Record<string,string> } | null;
   videos: Video[];
   asof: string;
   subscribers?: number;
@@ -413,6 +414,10 @@ export default function Studio({
               <section>
                 <button onClick={() => select("")}>← All episodes</button>
                 <h2>{v.title}</h2>
+                { /^(0[1-9]|10)$/.test(v.number) && <div className="tools">
+                  <a download href={"/excel/"+v.number+".xlsx"}>Practice workbook (.xlsx)</a>
+                  <a href="/excel/">All lessons and CSV files ↗</a>
+                </div>}
                 <p>
                   {v.production} · {v.visibility} · {when(v.publishedAt)} ·{" "}
                   {v.duration.replace("PT", "").toLowerCase()}
@@ -510,6 +515,19 @@ export default function Studio({
                   </div>
                 </section>
                 <section>
+                  <h2>Social publishing</h2>
+                  <p>Buffer Free · 10 scheduled posts per channel</p>
+                  {s?.social ? <>
+                    {["Instagram","TikTok","Facebook"].map(label => (
+                      <p key={label}><strong>{label}</strong> · {s.social?.channels[label.toLowerCase()] ?? "Unknown"}</p>
+                    ))}
+                    <small>Last connection check {when(s.social.checked)}</small>
+                  </> : <p>Connection check unavailable</p>}
+                  <p>Only reviewed clips can go to verified MPDEE profiles. Check the queue in Buffer before retrying a post.</p>
+                  <div className="tools"><a href="https://publish.buffer.com/settings/channels" target="_blank" rel="noreferrer">Manage channels ↗</a>
+                    <a href="/excel/">Practice library ↗</a></div>
+                  </section>
+                  <section>
                   <h2>Production queue</h2>
                   {s?.stages.map((x) => (
                     <p key={x}>{x}</p>

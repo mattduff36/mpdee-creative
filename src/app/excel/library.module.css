@@ -1,0 +1,16 @@
+.library{min-height:100vh;background:#f4f7fa;color:#112843;padding:clamp(14px,5vw,72px) max(4vw,calc((100vw - 960px)/2));font-family:var(--font-manrope),sans-serif}
+.library header{background:#0c2c3b;color:white;padding:clamp(24px,5vw,56px);border-radius:20px}
+.brand,.library a,.library nav{display:flex;align-items:center;gap:10px;font-weight:800}
+.brand{color:#73efc4;letter-spacing:.14em;font-size:13px}
+.library h1{font-size:clamp(34px,6vw,62px);letter-spacing:-.045em;line-height:1.12;margin:24px 0 16px;font-weight:800}
+.library header p{max-width:580px;line-height:1.6;color:#e2edf4}
+.library .pack{display:inline-flex;background:#79f3c4;color:#083335;padding:14px 18px;border-radius:10px;margin:24px 0 12px}
+.library small{display:block;color:#bdd2dd}
+.library ol{margin:28px 0;list-style:none;padding:0}
+.library li{display:grid;grid-template-columns:36px 1fr auto;gap:16px;padding:24px 8px;align-items:center;border-bottom:1px solid #cdd9e2}
+.library span{color:#07755e;font-weight:800;font-size:18px}
+.library h2{font-size:20px;font-weight:800}
+.library li p{color:#45596d;font-size:15px;margin-top:4px}
+.library nav a{color:#075b53;background:white;border:1px solid #ccdedf;border-radius:9px;padding:10px 14px;font-size:14px}
+.library a:hover{text-decoration:underline}
+@media(max-width:660px){.library li{grid-template-columns:26px 1fr;gap:10px}.library nav{grid-column:2}.library .pack{font-size:14px}.library header{padding:24px 18px}}
