@@ -1,0 +1,198 @@
+.page {
+  min-height: 100vh;
+  padding: clamp(20px, 5vw, 64px) clamp(12px, 4vw, 48px);
+  background: #f4f7fa;
+  color: #112843;
+  font-family: var(--font-manrope), sans-serif;
+}
+
+.wrap {
+  max-width: 960px;
+  margin-inline: auto;
+}
+
+.back,
+.download {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #075b53;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.back { margin-bottom: 16px; }
+.back svg, .download svg, .primary svg { flex: none; }
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.65fr);
+  align-items: center;
+  gap: clamp(20px, 4vw, 40px);
+  padding: clamp(20px, 5vw, 48px);
+  border-radius: 20px;
+  background: #0c2c3b;
+  color: #fff;
+}
+
+.hero p { color: #e2edf4; }
+
+.hero .brand,
+.label {
+  font-weight: 800;
+  font-size: 0.8125rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.hero .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #73efc4;
+}
+
+.hero h1 {
+  margin: 16px 0;
+  font-size: clamp(2.25rem, 5.7vw, 3.55rem);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+}
+
+.intro { max-width: 38ch; }
+
+.primary {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  min-height: 44px;
+  padding: 10px 15px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: #79f3c4;
+  color: #083335;
+  font-weight: 800;
+}
+
+.hero .primary { margin-top: 20px; }
+.primary:hover:not(:disabled) { background: #9afad6; }
+.hero .primary:focus-visible { outline-color: #a8f6da; }
+.primary:disabled { cursor: default; background: #e0eee9; }
+
+.price {
+  padding: clamp(16px, 3vw, 26px);
+  border: 1px solid #4b6873;
+  border-radius: 14px;
+  background: #143846;
+  font-size: 0.9375rem;
+}
+
+.price .label, .price .amount { color: #a8f6da; }
+.price .amount {
+  margin: 2px 0 8px;
+  font-size: 3rem;
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  line-height: 1.12;
+}
+
+.amount span { font-size: 1.125rem; letter-spacing: 0; }
+.price .priceNote { margin-top: 10px; font-weight: 800; }
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.card {
+  padding: clamp(18px, 3.5vw, 32px);
+  border: 1px solid #d4e0e6;
+  border-radius: 16px;
+  background: #fff;
+}
+
+.card p { color: #354c5b; }
+.card .label { color: #075b53; }
+
+.card h2 {
+  margin: 8px 0 12px;
+  scroll-margin-top: 16px;
+  font-size: clamp(1.65rem, 3.4vw, 2.2rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+
+.table {
+  width: 100%;
+  margin: 14px 0;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  text-align: left;
+}
+
+.table th, .table td { padding: 5px 8px; border-bottom: 1px solid #d4e0e6; }
+.table thead { background: #eaf3f2; }
+
+.card code { font-family: var(--font-mono), monospace; }
+.formula {
+  display: block;
+  margin: 8px 0 12px;
+  padding: 9px;
+  border-radius: 6px;
+  background: #eaf3f2;
+  color: #123b39;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.download { margin-top: 14px; padding-block: 8px; }
+
+.form { margin-top: 12px; }
+
+.form .safety {
+  padding: 10px 12px;
+  border-left: 3px solid #2c8272;
+  background: #eff7f6;
+  font-size: 0.9375rem;
+}
+
+.fields {
+  display: grid;
+  gap: 12px;
+  min-inline-size: 0;
+  margin: 14px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.field { display: grid; gap: 3px; min-width: 0; }
+.field label { font-weight: 800; }
+.field small { color: #45596d; }
+
+.field input, .field textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid #718592;
+  border-radius: 8px;
+  background: #fff;
+  color: #112843;
+}
+
+.field textarea { resize: vertical; }
+.field :focus-visible { outline: 2px solid #075b53; outline-offset: 2px; }
+.field :disabled { background: #f3f7f7; }
+.card .status:not(:empty), .card .error { margin-top: 10px; font-weight: 800; }
+.card .error { color: #9e2424; }
+.fallback { margin-top: 10px; font-size: 0.875rem; }
+.fallback a { color: #075b53; text-decoration: underline; overflow-wrap: anywhere; }
+
+@media (max-width: 700px) {
+  .hero, .columns { grid-template-columns: minmax(0, 1fr); }
+}

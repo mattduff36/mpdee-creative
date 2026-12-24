@@ -1,4 +1,4 @@
-import { Download, Play, FileSpreadsheet } from "lucide-react";
+import { ArrowRight, Download, Play, FileSpreadsheet } from "lucide-react";
 import styles from "./library.module.css";
 
 export const metadata = {
@@ -24,7 +24,8 @@ export default function Library() {
    <h1>Excel practice files</h1>
    <p>Follow along with real spreadsheets and fictional data. Each workbook has a problem to solve and a way to check your answer.</p>
    <a className={styles.pack} href="/excel/MPDEE-Excel.zip" download><Download size={18}/>Download all 10 workbooks and 3 CSVs</a>
-   <small>Free ZIP download · No macros · Desktop Excel for Windows recommended</small></header>
+   <small>Free ZIP download · No macros · Desktop Excel for Windows recommended</small>
+   <a className={styles.help} href="/excel/help">Need a formula fix? Excel help for UK businesses <ArrowRight size={16} aria-hidden="true"/></a></header>
    <ol>{lessons.map(([title,copy,id],i)=>{
      const n=String(i+1).padStart(2,"0");
      return <li key={id} id={"lesson-"+n}><span>{n}</span><div><h2>{title}</h2><p>{copy}</p></div>

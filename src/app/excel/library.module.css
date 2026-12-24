@@ -6,6 +6,9 @@
 .library header p{max-width:580px;line-height:1.6;color:#e2edf4}
 .library .pack{display:inline-flex;background:#79f3c4;color:#083335;padding:14px 18px;border-radius:10px;margin:24px 0 12px}
 .library small{display:block;color:#bdd2dd}
+.library .help{display:inline-flex;color:#a8f6da;font-size:14px;margin-top:16px;text-decoration:underline;text-underline-offset:3px}
+.library .help svg{flex-shrink:0}
+.library .help:focus-visible{outline-color:#a8f6da}
 .library ol{margin:28px 0;list-style:none;padding:0}
 .library li{display:grid;grid-template-columns:36px 1fr auto;gap:16px;padding:24px 8px;align-items:center;border-bottom:1px solid #cdd9e2}
 .library span{color:#07755e;font-weight:800;font-size:18px}
