@@ -30,3 +30,24 @@ test("callback requires owner and fixed destination", async () => {
     expect(r.headers.get("cache-control")).toContain("no-store");
   }
 });
+
+test("only TikTok accepts its extended code format and preserves it exactly", async () => {
+  const state = "s".repeat(43);
+  const req = (code: string) =>
+    new Request(get(state).url.replace("code=test", "code=" + encodeURIComponent(code)));
+  const code = "sample*!._~-123";
+  jest.mocked(session).mockResolvedValue(null);
+  expect((await reportingCallback(req(code), "tiktok")).status).toBe(403);
+  jest.mocked(session).mockResolvedValue({} as NonNullable<Awaited<ReturnType<typeof session>>>);
+  for (const provider of ["meta", "buffer"] as const) {
+    expect((await reportingCallback(req(code), provider)).status).toBe(403);
+  }
+  for (const bad of ["a&next=x", "a\r\nb", "a/b", "a".repeat(2049)]) {
+    expect((await reportingCallback(req(bad), "tiktok")).status).toBe(403);
+  }
+  const response = await reportingCallback(req(code), "tiktok");
+  expect(response.status).toBe(303);
+  const destination = new URL(response.headers.get("location")!);
+  expect(destination.origin + destination.pathname).toBe("http://127.0.0.1:47139/tiktok");
+  expect([...destination.searchParams]).toEqual([["code", code], ["state", state]]);
+});

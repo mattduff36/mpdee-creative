@@ -9,12 +9,15 @@ export async function reportingCallback(
   const { searchParams } = new URL(request.url);
   const state = searchParams.get("state");
   const code = searchParams.get("code");
+  // TikTok Login Kit also uses ! and * in its opaque authorisation codes.
+  const codePattern =
+    provider === "tiktok" ? /^[A-Za-z0-9._~!*-]+$/ : /^[A-Za-z0-9._~-]+$/;
   if (
     !state ||
     !/^[A-Za-z0-9_-]{43}$/.test(state) ||
     !code ||
     code.length > 2048 ||
-    !/^[A-Za-z0-9._~-]+$/.test(code) ||
+    !codePattern.test(code) ||
     !(await session())
   )
     return deny();
