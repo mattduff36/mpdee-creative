@@ -74,6 +74,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={manrope.variable}>
       <head>
+        <meta name="impact-site-verification" {...{ value: "6e21281d-380b-411b-a526-a150a6025811" }} />
         <StructuredData />
       </head>
       <body>
