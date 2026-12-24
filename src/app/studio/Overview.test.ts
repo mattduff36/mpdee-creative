@@ -76,3 +76,30 @@ test("production charges, rate, explicit zeros and pending revenue", () => {
   ).toMatchObject({ cash: 7, eligible: 0 });
   expect(accounting(undefined, {}).cost).toBeUndefined();
 });
+
+import { platformSummary } from "./Overview";
+const sample = {
+  videos: [
+    {visibility:"public", number:"01", publicViews:2},
+    {visibility:"private", number:"02", publicViews:100},
+  ],
+  extra:{socialCount:{facebook:2, instagram:2, tiktok:2},
+    socialViews:{facebook:10, instagram:4, tiktok:0}},
+  reporting:{episodes:{"01":{facebook:6,instagram:0,tiktok:0}}},
+} as unknown as Snapshot;
+test("counts all posts but ranks only matched public episode editions", () => {
+  const x=platformSummary(sample);
+  expect(x.total).toBe(16);
+  expect(x.posts).toBe(7);
+  expect(x.cards[0].mean).toBe(5);
+  expect(x.episodes.map(e=>e.publicViews)).toEqual([8]);
+  expect(platformSummary(sample,"Facebook").episodes[0].publicViews).toBe(6);
+  expect(platformSummary(sample,"TikTok").episodes[0].publicViews).toBe(0);
+});
+test("missing reports stay unknown and do not suppress known platform results", () => {
+  const x={...sample,extra:undefined,reporting:undefined};
+  expect(platformSummary(x).total).toBeUndefined();
+  expect(platformSummary(x).episodes[0].publicViews).toBeNull();
+  expect(platformSummary(x,"YouTube").episodes[0].publicViews).toBe(2);
+  expect(platformSummary({...sample,videos:[]}).cards[2].mean).toBeUndefined();
+});

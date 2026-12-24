@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
+import { useState } from "react";
 import {
   ChartColumn,
   Trophy,
@@ -94,6 +95,30 @@ export function accounting(
     eligible: cfg.eligibleHours ?? report?.watchHours,
   };
 }
+const networks = ["Facebook", "Instagram", "YouTube", "TikTok"];
+export function platformSummary(s: Snapshot, selected = "All") {
+  const publicVideos = s.videos.filter(v => v.visibility === "public");
+  const cards = networks.map(name => {
+    const key = name.toLowerCase();
+    const posts = key === "youtube" ? publicVideos.length : s.extra?.socialCount?.[key];
+    const count = key === "youtube"
+      ? sum(publicVideos, v => v.publicViews)
+      : s.extra?.socialViews?.[key];
+    return {name, posts, count, mean: posts && count != null ? count/posts : undefined};
+  });
+  const complete = cards.every(c => c.count != null);
+  const total = complete ? cards.reduce((t,c) => t + Number(c.count),0) : undefined;
+  const posts = cards.every(c => c.posts != null)
+    ? cards.reduce((t,c) => t + Number(c.posts),0) : undefined;
+  const episodes = publicVideos.map(v => {
+    const values = cards.filter(c => selected === "All" || selected === c.name)
+      .map(c => c.name === "YouTube" ? v.publicViews : s.reporting?.episodes?.[v.number]?.[c.name.toLowerCase()]);
+    const count = values.length && values.every(x => x != null)
+      ? values.reduce<number>((a,b) => a + Number(b),0) : undefined;
+    return {...v, publicViews:count ?? null};
+  });
+  return {cards, total, posts, episodes};
+}
 export default function Overview({
   snapshot: s,
   settings: cfg,
@@ -107,29 +132,23 @@ export default function Overview({
   // eslint-disable-next-line no-unused-vars -- callback parameter in a type
   when: (date?: string) => string;
 }) {
-  const {
-    views,
-    avg,
-    ranked,
-    best,
-    leaders,
-    videos,
-    today,
-    growth,
-    fastest,
-    rising,
-    watched,
-    ctr,
-    above,
-  } = performanceOf(s);
-  const top = ranked.slice(0, 3),
+  const [selected, setSelected] = useState("All");
+  const {cards,total,posts,episodes} = platformSummary(s, selected);
+  const yt = performanceOf(s);
+  const {today,growth,fastest,rising,watched,ctr} = yt;
+  const {views,avg,ranked,best,leaders,videos,above} = performanceOf({...s,videos:episodes});
+  const top = ranked.filter(v => Number(v.publicViews)>0).slice(0, 3),
     share = sum(top, (x) => x.publicViews);
-  const hours = sum(videos, (x) => x.estimatedMinutesWatched);
+  const hours = sum(yt.videos, (x) => x.estimatedMinutesWatched);
+  const scope = selected === "All" ? "All platforms" : selected;
+  const missing = videos.length - ranked.length;
+  const postViews = selected === "All" ? total : cards.find(c => c.name === selected)?.count;
+  const otherViews = postViews != null && views != null && postViews > views ? postViews - views : 0;
   const report = s.reporting;
   const { cost, revenue, cash, eligible } = accounting(report, cfg);
   const platforms = ["YouTube", "Instagram", "Facebook", "TikTok"];
-  const byEpisode = videos.map((v) => ({
-    ...report?.episodes[v.number],
+  const byEpisode = yt.videos.map((v) => ({
+    ...report?.episodes?.[v.number],
     youtube: v.publicViews,
   }));
   const comparison = platforms.map((name) => {
@@ -147,9 +166,9 @@ export default function Overview({
       c.name !== "YouTube" &&
       c.rows.length === videos.length &&
       c.rows[0]?.count > 0 &&
-      c.rows[0].count > c.rows[1]?.count,
+      c.rows[0].count > (c.rows[1]?.count ?? 0),
   );
-  const baseline = views != null && growth != null ? views - growth : 0;
+  const baseline = yt.views != null && growth != null ? yt.views - growth : 0;
   const weakest = ranked.at(-1);
   const eps = (list: Video[]) =>
     list
@@ -168,15 +187,38 @@ export default function Overview({
     <div className="ov">
       <section className="hero summary">
         <div className="stripe">
-          <span>@MPDEEStudio · YouTube</span>
+          <span>All platforms · @MPDEEStudio</span>
           <span>All time</span>
         </div>
         <div className="numbers">
-          {metric("Total views", fmt(views))}
-          {metric("Avg per video", fmt(avg))}
-          {metric("Published", fmt(videos.length))}
+          {metric("Total views", fmt(total))}
+          {metric("Avg per post", fmt(posts && total != null ? total/posts : undefined))}
+          {metric("Posts", fmt(posts))}
         </div>
       </section>
+      <div className="channelCards" role="group" aria-label="Filter episode performance">
+        {cards.map(({name,count,posts:items,mean}) => (
+          <button key={name} type="button" aria-pressed={selected === name}
+            onClick={() => setSelected(selected === name ? "All" : name)}>
+            <b><i aria-hidden="true"/>{name}</b>
+            <span><strong>{fmt(count)}</strong> views</span>
+            <span className="shareTrack" aria-hidden="true"><i style={{width: total && count != null ? (100*count/total)+"%" : "0%"}}/></span>
+            <small>{fmt(items)} posts · {fmt(mean)} avg</small>
+          </button>
+        ))}
+      </div>
+      <div className="stripe scopeLine">
+        <small>{total == null ? "Waiting for platform counts. A dash means unavailable." : "Includes shorts. Views are not unique viewers."}</small>
+        <small>{selected === "All" ? "Select a platform to filter episodes" :
+          <button onClick={() => setSelected("All")}>Show all platforms</button>}</small>
+      </div>
+      <div className="stripe episodeScope" aria-live="polite">
+        <h2>{scope} · Episodes</h2>
+        <small>{missing ? fmt(missing)+" awaiting counts" : fmt(avg)+" avg views per episode"}</small>
+      </div>
+      {otherViews > 0 && (
+        <small>{fmt(views)} episode views · {fmt(otherViews)} views from other posts excluded from rankings</small>
+      )}
       <div className="ovgrid">
         <section>
           <div className="stripe">
@@ -250,12 +292,13 @@ export default function Overview({
           <div className="stripe">
             <h2>
               <Trophy size={18} />
-              Top videos
+              Top episodes
             </h2>
             <button onClick={() => navigate(1)}>
               All videos <ChevronRight size={14} />
             </button>
           </div>
+          {!top.length && <p>{missing ? "Waiting for episode views." : "No episode views yet."}</p>}
           {top.map((x) => (
             <button className="winner" key={x.video} onClick={() => open(x)}>
               {x.thumbs?.[0] ? (
@@ -305,10 +348,10 @@ export default function Overview({
       <section className="insights">
         <h2>
           <Lightbulb size={19} />
-          Studio Insights
+          Studio Insights · {scope}
         </h2>
         <p>
-          {views && leaders.length === 1 && avg ? (
+          {missing ? "Episode rankings are provisional until all counts arrive." : views && leaders.length === 1 && avg ? (
             <>
               Episode {leaders[0].number} leads with <b>{best} views</b>,{" "}
               {fmt(best / avg)}× the average.{" "}
@@ -321,15 +364,14 @@ export default function Overview({
             eps(leaders) +
             " share the lead. Compare retention before picking a follow-up."
           ) : (
-            "Wait for public views before choosing a follow-up."
+            "Wait for episode views before choosing a follow-up."
           )}
         </p>
-        {weakest && weakest.publicViews === 0 && best > 0 ? (
+        {!missing && weakest && weakest.publicViews === 0 && best > 0 ? (
           <p>
-            Episode {weakest.number} has no views yet. Check impressions before
-            changing its thumbnail.
+            Episode {weakest.number} has no views yet on {scope === "All platforms" ? "any platform" : scope}. Check distribution before changing the opening.
           </p>
-        ) : watched != null ? (
+        ) : selected === "YouTube" && watched != null ? (
           <p>
             {watched < 40
               ? "Try showing the result in the first few seconds. Compare the next video’s retention."
@@ -343,7 +385,7 @@ export default function Overview({
       </section>
       <div className="ovgrid">
         <section>
-          <h2>Momentum</h2>
+          <h2>YouTube momentum</h2>
           <div className="numbers two">
             {metric("Views · last 24h", fmt(today))}
             {metric(
@@ -376,7 +418,7 @@ export default function Overview({
                   " views. " +
                   (leader.rows[0].count < 100
                     ? "Check again after more plays before changing the format."
-                    : leaders.includes(leader.rows[0].v)
+                    : yt.leaders.some(v => v.video === leader.rows[0].v.video)
                       ? "It also leads on YouTube. Test a follow-up with a fresh example."
                       : "Compare its opening with the YouTube leader before adapting another lesson.")
                 : "Wait for a clear lead in the social reports before choosing a platform-specific follow-up."}
@@ -388,7 +430,7 @@ export default function Overview({
           </small>
         </section>
         <section>
-          <h2>Viewer engagement</h2>
+          <h2>YouTube engagement</h2>
           <div className="numbers two">
             {metric("Average watched", fmt(watched, "%"))}
             {metric("Thumbnail CTR", fmt(ctr, "%"))}
@@ -425,7 +467,7 @@ export default function Overview({
                   <span>
                     {fmt(i ? s.extra?.socialCount?.[k] : videos.length)}
                   </span>
-                  <span>{fmt(i ? s.extra?.socialViews?.[k] : views)}</span>
+                  <span>{fmt(i ? s.extra?.socialViews?.[k] : yt.views)}</span>
                   <span>{fmt(s.extra?.socialReach?.[k])}</span>
                 </div>
               );
@@ -439,7 +481,7 @@ export default function Overview({
           {report && (
             <>
               <details>
-                <summary>Compare full lessons</summary>
+                <summary>Compare episode editions</summary>
                 <div className="comparison">
                   <table>
                     <thead>
@@ -505,7 +547,7 @@ export default function Overview({
               Update totals <ChevronRight size={14} />
             </button>
           </div>
-          <small>Long-form ad revenue targets</small>
+          <small>YouTube long-form ad revenue targets</small>
           {(
             [
               ["Subscribers", s.subscribers, 1000],
