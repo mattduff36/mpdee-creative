@@ -59,7 +59,7 @@ export default function ExcelHelpPage() {
               If <code>ISNUMBER</code> is true, the formula keeps the number as is. Otherwise, <code>VALUE</code> converts numeric
               text to a number using Excel&apos;s regional settings. If Excel can&apos;t interpret text
               as a number, the error stays visible instead of being counted as zero.
-              Now <code>=SUM(E2:E4)</code> returns <strong>240</strong>.
+              Now <code>=SUM(D2:D4)</code> returns <strong>240</strong>.
             </p>
             <a className={styles.download} href="/excel/02.xlsx" download>
               <Download size={17} aria-hidden="true" /> Download the free practice workbook (.xlsx)
