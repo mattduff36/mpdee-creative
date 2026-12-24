@@ -8,13 +8,13 @@ export const metadata: Metadata = {
   title: 'MPDEE Creative — Good ideas. Unmistakable sound.',
   description:
     'Professional audio production services specializing in radio commercial production, audio imaging, and event recording.',
-  alternates: { canonical: '/' },
+  alternates: { canonical: 'https://mpdee-creative.co.uk/' },
   openGraph: {
     title: 'MPDEE Creative — Good ideas. Unmistakable sound.',
     description:
       'Professional audio production services specializing in radio commercial production, audio imaging, and event recording.',
     type: 'website',
-    url: 'https://creative.mpdee.co.uk',
+    url: 'https://mpdee-creative.co.uk',
     siteName: 'MPDEE Creative',
     locale: 'en_GB',
   },

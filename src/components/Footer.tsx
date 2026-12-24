@@ -44,6 +44,8 @@ const Footer = () => {
             <Link href="/#process">Process</Link>
             <Link href="/#clients">Clients</Link>
             <Link href="/#contact">Contact</Link>
+            <Link href="/excel">Excel practice files</Link>
+            <Link href="/excel/help">Excel formula help</Link>
           </div>
           <div className="footer-links">
             <span className="eyebrow">Email</span>

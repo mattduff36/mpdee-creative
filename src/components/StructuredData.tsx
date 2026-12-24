@@ -7,7 +7,7 @@ export default function StructuredData() {
       description:
         'Professional audio production services specializing in radio commercial production, audio imaging, and event recording. High-quality sound design and production.',
       serviceType: 'Audio Production Services',
-      url: 'https://creative.mpdee.co.uk',
+      url: 'https://mpdee-creative.co.uk',
     }),
     // Add specific service offerings
     hasOfferCatalog: {
@@ -62,7 +62,7 @@ export default function StructuredData() {
           areaServed: 'United Kingdom',
           availableChannel: {
             '@type': 'ServiceChannel',
-            serviceUrl: 'https://creative.mpdee.co.uk',
+            serviceUrl: 'https://mpdee-creative.co.uk',
             serviceSmsNumber: '+44',
           },
         },
