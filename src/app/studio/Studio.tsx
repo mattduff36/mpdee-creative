@@ -13,6 +13,7 @@ import {
   LogOut,
   Mail,
   Radio,
+  ShoppingBag,
 
   Play,
   ChevronRight,
@@ -20,6 +21,7 @@ import {
 
 } from "lucide-react";
 import Overview from "./Overview";
+import Commerce from "./Commerce";
 export type Video = {
   views?:number; subscribersGained?:number;
   number: string;
@@ -55,6 +57,7 @@ export type Settings = {
   telegram: boolean;
 };
 export type Snapshot = {
+  commerce?: unknown;
   reporting?: {
     revenueGBP?:number; watchHours?:number; checked?:string; start?:string;
     minutes:number|null; chargesGBP:number|null; buffer:string; revenueStatus:string;
@@ -87,13 +90,15 @@ type State = {
   events: { id: number; message: string; at: string }[];
   history: { day: string; metrics: Snapshot }[];
 };
-const sections = ["Overview", "Videos", "Production", "Analytics", "Settings"];
+const sections = ["Overview", "Videos", "Production", "Analytics", "Settings", "Commerce"];
+const commercePage = sections.indexOf("Commerce");
 const icons = [
   LayoutDashboard,
   Clapperboard,
   Radio,
   ChartNoAxesCombined,
   SlidersHorizontal,
+  ShoppingBag,
 ];
 const when = (x?: string) =>
   x
@@ -326,7 +331,7 @@ export default function Studio({
         </div>
       </header>
       <main>
-        <nav>
+        <nav aria-label="Studio sections">
           {sections.map((t, i) => {
             const Icon = icons[i];
             return (
@@ -355,11 +360,21 @@ export default function Studio({
             {s.warning || "Server offline. Showing the last saved snapshot."}
           </p>
         )}
+        {data && page === commercePage && <Commerce snapshot={s?.commerce} />}
         {data && cfg && (
           <>
             {page === 0 && (
               <>
                 {s && <Overview snapshot={s} settings={data.settings} navigate={navigate} when={when}/>}
+                <section className="commerce-shortcut" aria-labelledby="commerce-shortcut">
+                  <div>
+                    <h2 id="commerce-shortcut">UK Commerce</h2>
+                    <p>Review readiness, research and trial results.</p>
+                  </div>
+                  <button onClick={() => navigate(commercePage)}>
+                    Open Commerce <ChevronRight size={16} aria-hidden />
+                  </button>
+                </section>
                 <div className="line">
                   <h2>Latest episodes</h2>
                   <button onClick={() => navigate(1)}>
@@ -756,4 +771,3 @@ export default function Studio({
     </div>
   );
 }
-

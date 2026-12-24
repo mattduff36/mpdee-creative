@@ -439,3 +439,108 @@
 .st .channelCards strong{font-size:23px}
 .st .ov .scopeLine{gap:3px}
 }
+
+/* Commerce */
+.st .commerce-shortcut,
+.st .commerce-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.st .commerce-shortcut h2,
+.st .commerce-shortcut p {
+  margin: 0;
+}
+.st .commerce-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px;
+}
+.st .commerce .hero p {
+  display: block;
+}
+.st .commerce-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
+  gap: 8px;
+  margin: 14px 0 0;
+}
+.st .commerce-figures .metric {
+  box-shadow: none;
+  padding: 12px;
+  border-radius: 12px;
+}
+.st .commerce-figures dt,
+.st .commerce-figures dd.commerce-missing {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+.st .commerce-figures dd {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.st .commerce-badge {
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: #eef1ff;
+  color: #2544a0;
+  font-size: 13px;
+  font-weight: 700;
+}
+.st .commerce-badge.commerce-hold {
+  background: #fff5d9;
+  color: #604004;
+}
+.st .commerce-checks {
+  list-style: none;
+  padding: 0;
+  margin: 14px 0 0;
+}
+.st .commerce-checks li {
+  border-top: 1px solid var(--edge);
+  padding-top: 8px;
+}
+.st .commerce-candidate h4 {
+  font-weight: 750;
+  margin: 16px 0 6px;
+}
+.st .commerce-candidate a {
+  color: #1942d0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.st .commerce-candidate a svg {
+  display: inline;
+  vertical-align: text-bottom;
+}
+.st .commerce-candidate details {
+  padding: 0;
+}
+.st .commerce-candidate summary {
+  min-height: 44px;
+  padding: 11px 0;
+}
+.st .commerce-candidate details p {
+  white-space: pre-line;
+}
+@media (max-width: 800px) {
+  .st .commerce-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+@media (max-width: 440px) {
+  .st nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .st nav button {
+    font-size: 12px;
+  }
+}
