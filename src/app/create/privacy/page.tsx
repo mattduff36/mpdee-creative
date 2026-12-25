@@ -46,6 +46,15 @@ export default function Privacy() {
         lasts up to one day. Expired records are cleaned during subsequent use. We do not sell your
         projects or use them to train models.
       </p>
+      <h2>Publication journals</h2>
+      <p>
+        Each online project can store eight entries with native post addresses, dates, manual
+        counts, costs, amounts, refunds and short evidence references. Do not enter bank details or
+        personal identifiers. We do not fetch the URLs or independently verify payment. Use Export
+        journal or Export account to download a private copy. Deleting an entry, project or account
+        removes its corresponding journal data from the active database. Downloaded copies stay on
+        your device.
+      </p>
       <h2>Buffer is optional</h2>
       <p>
         Connecting opens Buffer’s own consent screen. We store a short-lived encrypted authorisation

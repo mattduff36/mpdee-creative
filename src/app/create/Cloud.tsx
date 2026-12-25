@@ -1,8 +1,10 @@
 'use client';
+import Journal, { type Entry } from './Journal';
 import Destinations from './Destinations';
 import { useRef, useState, useEffect } from 'react';
 import { download, initial, Project } from './local';
 type Draft = {
+  journal: Entry[];
   id: string;
   revision: number;
   data: Omit<Project, 'history' | 'id'>;
@@ -63,7 +65,7 @@ export default function Cloud({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
-  async function act(op: string, row?: Draft) {
+  async function act(op: string, row?: Draft, journal?: Entry[]) {
     if (blocked || running.current) return;
     running.current = true;
     wait(true);
@@ -72,6 +74,7 @@ export default function Cloud({
       let body: Record<string, unknown> = { op, actor: state?.actor };
       if (op === 'code' || op === 'verify')
         body = { op, email, ...(op === 'verify' ? { otp } : {}) };
+      if (op === 'journal') body.journal = journal;
       if (op === 'save') {
         const data: Partial<Project> = { ...draft };
         delete data.id;
@@ -122,6 +125,18 @@ export default function Cloud({
             op === 'verify'
               ? 'Code expired or incorrect.'
               : 'Sign in again. Adding a key or deleting an account requires a sign-in within five minutes.',
+          );
+          return;
+        }
+        if (op === 'journal' && r.status === 422) {
+          say(
+            'This native link or evidence reference is already in your account. Edit the existing record.',
+          );
+          return;
+        }
+        if (op === 'journal' && r.status === 400) {
+          say(
+            'Check the native URL, dates, amounts and reference. Observations and receipts cannot precede publication or be in the future.',
           );
           return;
         }
@@ -195,6 +210,10 @@ export default function Cloud({
         tag('');
       onAccount(true);
       set(result);
+      if (op === 'journal') {
+        say('Private journal saved.');
+        return true;
+      }
       issue(false);
       code('');
       say(
@@ -308,13 +327,28 @@ export default function Cloud({
                 </button>
                 <button
                   onClick={() => {
-                    if (window.confirm('Delete this online project?')) void act('remove', d);
+                    if (window.confirm('Delete this online project and its publication journal?'))
+                      void act('remove', d);
                   }}
                 >
                   Delete project
                 </button>
               </div>
             ))}
+            {selected ? (
+              <Journal
+                key={selected.id}
+                title={selected.data.title}
+                network={selected.data.network}
+                rows={selected.journal || []}
+                save={(entries) => act('journal', selected, entries)}
+              />
+            ) : (
+              <p>
+                Save or open an online project to record publications, performance and settled
+                receipts.
+              </p>
+            )}
             <Destinations actor={state.actor} project={selected} draft={draft} />
             <button onClick={() => act('backup')}>Add backup passkey</button>
             <button onClick={() => act('export')}>Export account</button>

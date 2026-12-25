@@ -32,7 +32,99 @@ const mail = z
   .max(200)
   .email()
   .refine((x) => x !== 'admin@mpdee.co.uk' && !x.endsWith('.invalid'));
+const day = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((v) => Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v);
+const counter = z.number().int().min(0).max(99999999999).nullable();
+const journalRow = z
+  .object({
+    network: platform,
+    status: z.enum(['Planned', 'Drafted', 'Published']),
+    date: day,
+    url: z.string().max(320),
+    observed: z.union([day, z.literal('')]),
+    views: counter,
+    reach: counter,
+    engagement: counter,
+    clicks: counter,
+    currency: z.enum(['GBP', 'USD', 'EUR']),
+    settled: counter,
+    refunds: counter,
+    costs: counter,
+    paidOn: z.union([day, z.literal('')]),
+    reference: z
+      .string()
+      .trim()
+      .max(64)
+      .regex(/^[a-zA-Z0-9._ -]*$/),
+    confirmed: z.boolean(),
+  })
+  .strict()
+  .refine((row) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const metrics = [row.views, row.reach, row.engagement, row.clicks].some((n) => n !== null);
+    if (row.status !== 'Published')
+      return (
+        !row.url &&
+        !metrics &&
+        !row.observed &&
+        !row.paidOn &&
+        row.settled === null &&
+        row.refunds === null &&
+        !row.reference &&
+        !row.confirmed
+      );
+    if (
+      row.date > today ||
+      (metrics && !row.observed) ||
+      (row.observed && (row.observed < row.date || row.observed > today))
+    )
+      return false;
+    if (row.settled !== null) {
+      if (
+        !row.confirmed ||
+        !row.reference ||
+        !row.paidOn ||
+        row.paidOn < row.date ||
+        row.paidOn > today ||
+        row.refunds === null ||
+        row.costs === null
+      )
+        return false;
+    } else if (row.confirmed || row.reference || row.paidOn || row.refunds !== null) return false;
+    return Boolean(publicationKey(row));
+  });
+function publicationKey(r: { url: string; network: string }) {
+  if (!r.url) return '';
+  const patterns: Record<string, RegExp> = {
+    YouTube:
+      /^https:\/\/(?:(?:www\.)?youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([\w-]{11})\/?$/,
+    TikTok: /^https:\/\/(?:www\.)?tiktok\.com\/@[\w.]+\/video\/(\d{5,24})\/?$/,
+    Instagram: /^https:\/\/(?:www\.)?instagram\.com\/(?:p|reel|reels)\/([\w-]+)\/?$/,
+    Facebook:
+      /^https:\/\/(?:www\.)?facebook\.com\/(?:reel\/|[\w.-]+\/(?:videos|posts)\/)?([a-zA-Z0-9_]+)\/?$/,
+  };
+  const id = patterns[r.network]?.exec(r.url)?.[1];
+  if (
+    r.network === 'Facebook' &&
+    !r.url.includes('/reel/') &&
+    !/\/(?:posts|videos)\//.test(r.url) &&
+    !/^https:\/\/(?:www\.)?facebook\.com\/\d+_\d+\/?$/.test(r.url)
+  )
+    return '';
+  return id ? r.network + ':' + id : '';
+}
 const input = z.discriminatedUnion('op', [
+  z
+    .object({
+      op: z.literal('journal'),
+      actor,
+      id: z.string().uuid(),
+      revision: z.number().int().positive(),
+      journal: z.array(journalRow).max(8),
+    })
+    .strict(),
   z
     .object({
       op: z.enum(['register', 'login', 'backup']),
@@ -305,6 +397,42 @@ export function creatorService(
       );
       return response({ signed: false });
     }
+    if (body?.op === 'journal') {
+      const c = await pool.connect();
+      try {
+        await c.query('begin');
+        await c.query('select id from creator_user where id=$1 for update', [who]);
+        const others = await c.query(
+          'select journal from creator_project where owner_id=$1 and id<>$2',
+          [who, body.id],
+        );
+        const seen = new Set<string>();
+        for (const item of [...body.journal, ...others.rows.flatMap((r) => r.journal)]) {
+          for (const key of [
+            publicationKey(item),
+            item.reference && 'ref:' + item.reference.toLowerCase(),
+          ]) {
+            if (!key) continue;
+            if (seen.has(key)) {
+              await c.query('rollback');
+              return reject(422);
+            }
+            seen.add(key);
+          }
+        }
+        const saved = await c.query(
+          'update creator_project set journal=$1,revision=revision+1,updated=now() where owner_id=$2 and id=$3 and revision=$4 returning id',
+          [JSON.stringify(body.journal), who, body.id, body.revision],
+        );
+        await c.query('commit');
+        if (!saved.rowCount) return reject(409);
+      } catch (e) {
+        await c.query('rollback');
+        throw e;
+      } finally {
+        c.release();
+      }
+    }
     if (body?.op === 'save') {
       if (body.id) {
         if (!body.revision) return reject(400);
@@ -341,7 +469,7 @@ export function creatorService(
       if (!removed.rowCount) return reject(409);
     }
     const saved = await pool.query(
-      'select id,data,updated,revision from creator_project where owner_id=$1 order by updated desc limit 5',
+      'select id,data,updated,revision,journal from creator_project where owner_id=$1 order by updated desc limit 5',
       [who],
     );
     return response({

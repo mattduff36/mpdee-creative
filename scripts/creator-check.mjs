@@ -97,10 +97,72 @@ try {
   const changed = await call(a, { ...update, data: { ...data, title: 'Edited' } });
   assert.equal(changed.projects[0].data.title, 'Edited');
   await call(a, update, 409);
-  for (let i = 0; i < 4; i++) await call(a, save);
+  const entry = {
+    network: 'YouTube',
+    status: 'Published',
+    date: '2024-10-10',
+    url: 'https://youtu.be/abcdefghijk',
+    observed: '2024-10-11',
+    views: 0,
+    reach: null,
+    engagement: 2,
+    clicks: null,
+    currency: 'GBP',
+    settled: 10000,
+    refunds: 1000,
+    costs: 1000,
+    paidOn: '2024-10-12',
+    reference: 'ROW-1',
+    confirmed: true,
+  };
+  const log = { op: 'journal', id: first.id, revision: 2, actor: x, journal: [entry] };
+  await call({}, log, 401);
+  await call(b, log, 403);
+  await call(b, { ...log, actor: y }, 409);
+  for (const bad of [
+    { url: 'https://youtube.com.example.invalid/shorts/abcdefghijk' },
+    { network: 'Facebook' },
+    { reference: '' },
+    { views: -1 },
+    { settled: 0.1 },
+    { refunds: null },
+    { confirmed: false },
+    { paidOn: '2023-01-01' },
+    { date: '2024-02-30' },
+    { provider: true },
+    { status: 'Drafted' },
+  ])
+    await call(a, { ...log, journal: [{ ...entry, ...bad }] }, 400);
+  await call(a, { ...log, journal: Array(9).fill(entry) }, 400);
+  const committed = await call(a, log);
+  assert.deepEqual(committed.projects[0].journal, [entry]);
+  await call(a, log, 409);
+  const second = (await call(a, save)).projects.find((p) => p.id !== first.id);
+  const other = { ...log, id: second.id, revision: 1 };
+  await call(
+    a,
+    {
+      ...other,
+      journal: [{ ...entry, url: 'https://youtube.com/shorts/abcdefghijk', reference: 'new' }],
+    },
+    422,
+  );
+  await call(
+    a,
+    { ...other, journal: [{ ...entry, url: 'https://youtu.be/klmnopqrstA', reference: 'row-1' }] },
+    422,
+  );
+  const separate = (await call(b, { ...save, actor: y })).projects[0];
+  assert.deepEqual(separate.journal, []);
+  assert.equal((await call(b, { ...other, id: separate.id, actor: y })).projects.length, 1);
+  const exported = await call(a, { op: 'export', actor: x });
+  assert.deepEqual(exported.projects.find((p) => p.id === first.id).journal, [entry]);
+  await call(a, { ...update, revision: 3 });
+  assert.deepEqual((await call(a)).projects.find((p) => p.id === first.id).journal, [entry]);
+  for (let i = 0; i < 3; i++) await call(a, save);
   await call(a, save, 409);
   assert.equal(
-    (await call(a, { op: 'remove', id: first.id, actor: x, revision: 2 })).projects.length,
+    (await call(a, { op: 'remove', id: first.id, actor: x, revision: 4 })).projects.length,
     4,
   );
   await pool.query(
@@ -108,6 +170,7 @@ try {
     [y],
   );
   await call(b, { op: 'export', actor: y }, 401);
+  await call(b, { ...other, id: separate.id, actor: y }, 401);
   await login(c, A);
   await call(c, { op: 'revoke', actor: x });
   await call(a, save, 401);
@@ -115,6 +178,17 @@ try {
   await login(b, B);
   await call(b, { op: 'delete', actor: y });
   assert.equal((await call(b)).signed, false);
+  assert.equal(
+    (
+      await pool.query('select id from creator_project where id=any($1::uuid[])', [
+        [first.id, separate.id],
+      ])
+    ).rowCount,
+    0,
+  );
+  console.log(
+    'PASS journal tenant isolation, duplicate URL/reference, conflicting writes, invalid dates/money, quota, export, script preservation, expiry and cascade',
+  );
   console.log(
     'PASS email verification, wrong code, replay, anonymous, cross-origin, owner exclusion, isolation, CRUD, stale edits, quota, export, expiry, revocation and deletion',
   );
