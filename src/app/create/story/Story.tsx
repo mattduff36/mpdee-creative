@@ -2,6 +2,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {download,initial,inspectFile,destinations,type Network} from '../local';
 import {picture} from '../device';
+import FirstFilm from './FirstFilm';
 import Planner from '../Planner';
 import {voiceReview} from '../voiceReview';
 import {paint} from './paint';
@@ -139,6 +140,7 @@ export default function Story(){
   }
   return <main className="storyMaker">
     <header><a href="/create">MPDEE Studio</a> / Story editor</header>
+    {process.env.NEXT_PUBLIC_LOCAL_FILM_TEST==="1"&&<FirstFilm/>}
     <h1>Tell a longer story</h1>
     <p>Up to 60 seconds, made on this device. Files stay in this tab. Download before closing. No sign-in, fees or automatic posting.</p>
     <div className="filmDesk">
