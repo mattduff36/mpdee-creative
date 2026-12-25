@@ -1,12 +1,7 @@
 'use client';
 import { useState } from 'react';
-import { destinations, Network, download } from './local';
-const counters = {
-  views: 'Views',
-  reach: 'Reach',
-  engagement: 'Interactions',
-  clicks: 'Link clicks',
-};
+import { destinations, type Network, download } from './local';
+import { counters, distributionFloor, performanceFor, recentDays } from './journalPerformance';
 const money = {
   settled: 'Settled receipts',
   refunds: 'Refunds and reversals',
@@ -61,6 +56,95 @@ const example: Record<Network, string> = {
   YouTube: 'youtube.com/shorts/…',
   TikTok: 'tiktok.com/@name/video/…',
 };
+
+const evidenceSteps = {
+  'no-data': 'No dated metrics. Record native reach or views for a published post.',
+  old: 'Only older observations. Record fresh figures on new posts at the same post age.',
+  'no-distribution': 'No recent reach or views recorded. Add one before interpreting results.',
+  'zero-distribution': 'Recorded reach or views are zero. Recheck native distribution before testing.',
+  insufficient:
+    'Not enough comparable distribution yet. Use the same reach or views metric and post age on more posts. If counts are still low, choose a later checkpoint for new posts.',
+  ready: '',
+};
+
+function benchmark(value: number) {
+  return value > 0 && value < 0.01
+    ? '<0.01'
+    : value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+}
+
+function PerformanceLearning({ rows, network }: { rows: Entry[]; network: Network }) {
+  const today = new Date().toISOString().slice(0, 10);
+  return (
+    <section>
+      <h4>Next performance experiment</h4>
+      <p>
+        Manual cumulative figures from this project only; not verified by platforms. Post age uses
+        UTC dates, not exact hours. Tests need two posts at the same age with at least{' '}
+        {distributionFloor} reach or views each, using observations from the last {recentDays} days.
+        This is a practical minimum, not proof of an effect.
+      </p>
+      {destinations.map((destination) => {
+        const result = performanceFor(rows, destination, today);
+        if (!result.published && destination !== network) return null;
+        const { baseline } = result;
+        const outcome = baseline && counters[baseline.metric].toLowerCase();
+        const distributionOnly = baseline && baseline.metric === baseline.distribution;
+        const per = distributionOnly
+          ? 'per post'
+          : baseline?.distribution === 'reach'
+            ? 'per 100 reached'
+            : 'per 100 views';
+        return (
+          <div key={destination}>
+            <h5>{destination}</h5>
+            {result.latest && (
+              <p>
+                Latest observation: {result.latest} UTC.{' '}
+                {result.coverage
+                  .map(({ metric, recorded, zeros }) =>
+                    recorded
+                      ? `${counters[metric]}: ${recorded} recorded (${zeros} zero)`
+                      : `${counters[metric]}: no data`,
+                  )
+                  .join(' · ')}
+              </p>
+            )}
+            {result.duplicates > 0 && <p>Repeated post rows excluded: {result.duplicates}.</p>}
+            {baseline ? (
+              <p>
+                Baseline at {baseline.age === 0 ? 'publication day' : `day ${baseline.age}`}:{' '}
+                {baseline.total} {outcome}
+                {!distributionOnly && ` against ${baseline.exposures} ${baseline.distribution}`}{' '}
+                across {baseline.posts} posts (
+                {benchmark(
+                  distributionOnly
+                    ? baseline.total / baseline.posts
+                    : (100 * baseline.total) / baseline.exposures,
+                )}{' '}
+                {outcome} {per}).{' '}
+                <strong>
+                  Test{' '}
+                  {baseline.metric === 'clicks'
+                    ? 'the wording of the link prompt'
+                    : baseline.metric === 'engagement'
+                      ? 'the wording of the closing question'
+                      : 'the opening line'}{' '}
+                  only.
+                </strong>{' '}
+                Keep topic, format and posting conditions comparable. Record {outcome} {per} for
+                both versions at the same post age.
+              </p>
+            ) : (
+              <p>{evidenceSteps[result.state]}</p>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 export default function Journal({
   rows,
   title,
@@ -118,6 +202,7 @@ export default function Journal({
         {rows.filter((r) => r.status === 'Planned').length} planned ·{' '}
         {rows.filter((r) => r.status === 'Drafted').length} drafted
       </p>
+      <PerformanceLearning rows={rows} network={network} />
       {rows.map((r, i) => (
         <article key={i}>
           <h4>
