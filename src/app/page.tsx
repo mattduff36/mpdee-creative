@@ -140,7 +140,7 @@ export default function Home() {
       <section className="container cutSteps" id="creator-guide" aria-label="How the video editor works">
         <div><small>01 / START</small><h2>Write the hook</h2><p>Plan a three-scene story or choose an MP4 or WebM that you own. Files stay on this device.</p></div>
         <div><small>02 / EDIT</small><h2>Find the frame</h2><p>Try vertical, square or landscape. Adjust the trim and edit the words viewers see with the sound off.</p></div>
-        <div><small>03 / EXPORT</small><h2>Take it to your feed</h2><p>Download a video, cover and captions. Publish from your own social apps. Cloud accounts and automatic posting are unavailable in this beta.</p></div>
+        <div><small>03 / EXPORT</small><h2>Take it to your feed</h2><p>Download a video, cover and captions. Publish from your own social apps. You control the final upload. Direct posting is unavailable in this beta.</p></div>
       </section>
 
       <section

@@ -1,0 +1,309 @@
+'use client';
+import { useRef, useState, useEffect } from 'react';
+import { download, initial, Project } from './local';
+type Draft = {
+  id: string;
+  revision: number;
+  data: Omit<Project, 'history' | 'id'>;
+  updated: string;
+};
+type Account = { actor: string; email: string; projects: Draft[] };
+export default function Cloud({
+  draft,
+  blocked,
+  open,
+  onAccount,
+  tag,
+}: {
+  tag: (id: string) => void;
+  draft: Project;
+  blocked: boolean;
+  open: (p: Project) => void;
+  onAccount: (value: boolean) => void;
+}) {
+  const [state, set] = useState<Account | null>(null),
+    [ready, enable] = useState(false),
+    [email, mail] = useState(''),
+    [otp, code] = useState(''),
+    [waiting, wait] = useState(false),
+    [msg, say] = useState('Check availability to sign in or create an account.'),
+    [issued, issue] = useState(false);
+  const running = useRef(false),
+    last = useRef(Date.now());
+  const selected = state?.projects.find((d) => 'cloud:' + d.id === draft.id);
+  function close() {
+    set(null);
+    onAccount(false);
+    open(initial());
+    mail('');
+    code('');
+    issue(false);
+    enable(false);
+  }
+  useEffect(() => {
+    if (!state) return;
+    const touch = () => {
+      last.current = Date.now();
+    };
+    touch();
+    const check = () => {
+      if (Date.now() - last.current >= 900000) {
+        close();
+        say('Editor cleared for inactivity. Check your account to resume.');
+      }
+    };
+    const id = setInterval(check, 5000);
+    window.addEventListener('pointerdown', touch);
+    window.addEventListener('keydown', touch);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener('pointerdown', touch);
+      window.removeEventListener('keydown', touch);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
+  async function act(op: string, row?: Draft) {
+    if (blocked || running.current) return;
+    running.current = true;
+    wait(true);
+    say('Checking…');
+    try {
+      let body: Record<string, unknown> = { op, actor: state?.actor };
+      if (op === 'code' || op === 'verify')
+        body = { op, email, ...(op === 'verify' ? { otp } : {}) };
+      if (op === 'save') {
+        const data: Partial<Project> = { ...draft };
+        delete data.id;
+        delete data.history;
+        body.data = data;
+      }
+      if (row) {
+        body.id = row.id;
+        body.revision = row.revision;
+      }
+      const endpoint = '/api/creator';
+      const read = () =>
+        fetch(endpoint, {
+          cache: 'no-store',
+          redirect: 'error',
+          signal: AbortSignal.timeout(18000),
+        });
+      let r =
+        op === 'read'
+          ? await read()
+          : await fetch(endpoint, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+              redirect: 'error',
+              signal: AbortSignal.timeout(18000),
+            });
+      if (!r.ok) {
+        if (r.status === 401 || r.status === 403) {
+          if (state) close();
+          say(
+            op === 'verify'
+              ? 'Code expired or incorrect.'
+              : 'Sign in again with a fresh code. Deletion requires a sign-in within five minutes.',
+          );
+          return;
+        }
+        if (r.status === 409) {
+          say(
+            'Five projects saved or the project changed elsewhere. Refresh before making another edit.',
+          );
+          return;
+        }
+        if (r.status === 400) {
+          say('Check the email address, captions and trim. Owner access uses Studio Login.');
+          return;
+        }
+        if (r.status === 429) {
+          say('Request limit reached. Try again later.');
+          return;
+        }
+        throw Error();
+      }
+      if (op === 'code') {
+        issue(true);
+        say('Check your inbox for the eight-digit code. It expires in five minutes.');
+        return;
+      }
+      if (op === 'verify') {
+        code('');
+        r = await read();
+        if (!r.ok) throw Error();
+      }
+      const result = await r.json();
+      if (op === 'logout' || op === 'revoke' || op === 'delete') {
+        close();
+        say(op === 'delete' ? 'Account and cloud drafts deleted.' : 'Signed out.');
+        return;
+      }
+      if (!result.signed) {
+        if (state) close();
+        enable(!!result.available);
+        say(
+          result.available
+            ? 'Use your email to create or reopen a workspace.'
+            : 'Creator email unavailable. Free sending capacity could not be confirmed. You can still edit and save locally.',
+        );
+        return;
+      }
+      if (state && state.actor !== result.actor) {
+        close();
+        say('Account changed. Reopen the workspace.');
+        return;
+      }
+      if (op === 'export') {
+        download(
+          new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' }),
+          'creator-data.json',
+        );
+        say('Account export requested.');
+        return;
+      }
+      if (op === 'remove' && row === selected) open(initial());
+      if (op === 'save' && !row) {
+        const created = result.projects.find(
+          (d: Draft) => !state?.projects.some((t) => t.id === d.id),
+        );
+        if (created) tag('cloud:' + created.id);
+      }
+      if (
+        op === 'read' &&
+        selected &&
+        result.projects.find((d: Draft) => d.id === selected.id)?.revision !== selected.revision
+      )
+        tag('');
+      onAccount(true);
+      set(result);
+      issue(false);
+      code('');
+      say(
+        op === 'save'
+          ? 'Saved online. Reselect footage after opening a saved project.'
+          : op === 'remove'
+            ? 'Project removed.'
+            : 'Private workspace opened.',
+      );
+    } catch {
+      say(
+        'Could not confirm this request. Check your workspace before retrying. Local editing remains available.',
+      );
+    } finally {
+      wait(false);
+      running.current = false;
+    }
+  }
+  return (
+    <details
+      onToggle={(e) => {
+        if (e.currentTarget.open && !state && !ready) void act('read');
+      }}
+    >
+      <summary>
+        {state ? 'Creator account · ' + state.email : 'Creator account · online text drafts'}
+      </summary>
+      <p>
+        Optional passwordless access. We use your email for verification and recovery. Request a
+        fresh code to regain access. Save up to five projects with titles, captions and settings.
+        Footage and export history stay on your device.
+      </p>
+      <p aria-live="polite">{msg}</p>
+      <fieldset disabled={blocked || waiting}>
+        {!state && ready && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void act(issued ? 'verify' : 'code');
+            }}
+          >
+            <label>
+              Creator email
+              <input
+                type="email"
+                required
+                autoComplete="email"
+                disabled={issued}
+                value={email}
+                maxLength={200}
+                onChange={(e) => mail(e.target.value)}
+              />
+            </label>
+            {issued && (
+              <label>
+                Email code
+                <input
+                  autoComplete="one-time-code"
+                  required
+                  inputMode="numeric"
+                  pattern="[0-9]{8}"
+                  value={otp}
+                  onChange={(e) => code(e.target.value)}
+                />
+              </label>
+            )}
+            <button>{issued ? 'Verify and sign in' : 'Email a code'}</button>
+            {issued && (
+              <button
+                type="button"
+                onClick={() => {
+                  issue(false);
+                  code('');
+                }}
+              >
+                Change email or request another code
+              </button>
+            )}
+          </form>
+        )}
+        {state && (
+          <>
+            <p>
+              {state.projects.length} of 5 online projects. Sign out on shared devices. Sessions
+              last up to one day.
+            </p>
+            <button
+              className="primary"
+              disabled={!selected && state.projects.length >= 5}
+              onClick={() => act('save', selected)}
+            >
+              {selected ? 'Update online project' : 'Save as online project'}
+            </button>
+            {state.projects.map((d) => (
+              <div key={d.id}>
+                <button onClick={() => open({ ...d.data, id: 'cloud:' + d.id, history: [] })}>
+                  Open {d.data.title || 'Untitled'}
+                </button>
+                <button
+                  onClick={() => {
+                    if (window.confirm('Delete this online project?')) void act('remove', d);
+                  }}
+                >
+                  Delete project
+                </button>
+              </div>
+            ))}
+            <button onClick={() => act('export')}>Export account</button>
+            <button onClick={() => act('logout')}>Sign out</button>
+            <button onClick={() => act('revoke')}>Sign out everywhere</button>
+            <button
+              onClick={() => {
+                if (
+                  window.confirm('Permanently delete your creator account and all online drafts?')
+                )
+                  void act('delete');
+              }}
+            >
+              Delete account
+            </button>
+          </>
+        )}
+        <button onClick={() => act('read')}>
+          {state ? 'Refresh list' : 'Check account availability'}
+        </button>
+      </fieldset>
+    </details>
+  );
+}

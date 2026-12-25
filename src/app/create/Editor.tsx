@@ -1,4 +1,5 @@
 'use client';
+import Cloud from './Cloud';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -16,6 +17,7 @@ import {
 } from './local';
 type Vault = Awaited<ReturnType<typeof unlock>>;
 export default function Editor() {
+  const [online, setOnline] = useState(false);
   const [p, set] = useState(initial),
     [vault, store] = useState<Vault | null>(null),
     [status, say] = useState('Try the sample or start a new draft.'),
@@ -296,95 +298,106 @@ export default function Editor() {
         <Link href="/">
           MPDEE <strong>Studio</strong>
         </Link>
-        <span>Free beta · On this device</span>
+        <span>Free beta · Local rendering</span>
         <a href="#privacy">Privacy &amp; help</a>
       </header>
       <h1>Make a short video</h1>
       <p role="status">{status}</p>
-      <details>
-        <summary>
-          {vault ? 'Local workspace · ' + vault.name : 'Save or reopen encrypted drafts'}
-        </summary>
-        <p>
-          Up to five text projects in this browser. No cloud account or password recovery. Use a
-          unique passphrase. Clearing site data removes drafts. Locks after 15 minutes of
-          inactivity.
-        </p>
-        {vault ? (
-          <fieldset disabled={busy || loading}>
-            <button
-              onClick={() => {
-                const item = { ...p, id: p.id || crypto.randomUUID() };
-                patch({ id: item.id });
-                void save([item, ...vault.projects.filter((x) => x.id !== item.id)]);
+      {!vault && (
+        <Cloud
+          draft={p}
+          blocked={busy || loading}
+          open={open}
+          tag={(id) => patch({ id })}
+          onAccount={setOnline}
+        />
+      )}
+      {!online && (
+        <details>
+          <summary>
+            {vault ? 'Local workspace · ' + vault.name : 'Save or reopen encrypted drafts'}
+          </summary>
+          <p>
+            Up to five text projects in this browser. Local passphrases cannot be recovered. Use a
+            unique passphrase. Clearing site data removes drafts. Locks after 15 minutes of
+            inactivity.
+          </p>
+          {vault ? (
+            <fieldset disabled={busy || loading}>
+              <button
+                onClick={() => {
+                  const item = { ...p, id: p.id || crypto.randomUUID() };
+                  patch({ id: item.id });
+                  void save([item, ...vault.projects.filter((x) => x.id !== item.id)]);
+                }}
+              >
+                Save draft
+              </button>
+              <button onClick={lock}>Lock</button>
+              {vault.projects.map((d) => (
+                <div key={d.id}>
+                  <button onClick={() => open(d)}>Open {d.title || 'Untitled'}</button>
+                  <button
+                    onClick={() => {
+                      if (window.confirm('Delete this saved draft?')) {
+                        void save(vault.projects.filter((x) => x.id !== d.id));
+                        if (p.id === d.id) open(initial());
+                      }
+                    }}
+                  >
+                    Delete draft
+                  </button>
+                </div>
+              ))}
+              <button
+                onClick={() => {
+                  if (window.confirm('Delete this workspace and all its local drafts?'))
+                    void save(null);
+                }}
+              >
+                Delete workspace
+              </button>
+            </fieldset>
+          ) : (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (saving.current) return;
+                saving.current = true;
+                const form = e.currentTarget,
+                  data = new FormData(form);
+                try {
+                  const a = await unlock(
+                    String(data.get('name')),
+                    String(data.get('password')),
+                    (e.nativeEvent as SubmitEvent).submitter?.id === 'new',
+                  );
+                  form.reset();
+                  store(a);
+                  say('Unlocked. Choose a draft or save your current edit.');
+                } catch (e) {
+                  error(e);
+                } finally {
+                  saving.current = false;
+                }
               }}
             >
-              Save draft
-            </button>
-            <button onClick={lock}>Lock</button>
-            {vault.projects.map((d) => (
-              <div key={d.id}>
-                <button onClick={() => open(d)}>Open {d.title || 'Untitled'}</button>
-                <button
-                  onClick={() => {
-                    if (window.confirm('Delete this saved draft?')) {
-                      void save(vault.projects.filter((x) => x.id !== d.id));
-                      if (p.id === d.id) open(initial());
-                    }
-                  }}
-                >
-                  Delete draft
-                </button>
-              </div>
-            ))}
-            <button
-              onClick={() => {
-                if (window.confirm('Delete this workspace and all its local drafts?'))
-                  void save(null);
-              }}
-            >
-              Delete workspace
-            </button>
-          </fieldset>
-        ) : (
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (saving.current) return;
-              saving.current = true;
-              const form = e.currentTarget,
-                data = new FormData(form);
-              try {
-                const a = await unlock(
-                  String(data.get('name')),
-                  String(data.get('password')),
-                  (e.nativeEvent as SubmitEvent).submitter?.id === 'new',
-                );
-                form.reset();
-                store(a);
-                say('Unlocked. Choose a draft or save your current edit.');
-              } catch (e) {
-                error(e);
-              } finally {
-                saving.current = false;
-              }
-            }}
-          >
-            <label>
-              Local name
-              <input name="name" required pattern="[a-zA-Z0-9_\-]{3,24}" autoComplete="off" />
-            </label>
-            <label>
-              Passphrase · 12 characters minimum
-              <input required type="password" name="password" minLength={12} autoComplete="off" />
-            </label>
-            <button id="new" disabled={busy}>
-              Create local workspace
-            </button>
-            <button disabled={busy}>Unlock</button>
-          </form>
-        )}
-      </details>
+              <label>
+                Local name
+                <input name="name" required pattern="[a-zA-Z0-9_\-]{3,24}" autoComplete="off" />
+              </label>
+              <label>
+                Passphrase · 12 characters minimum
+                <input required type="password" name="password" minLength={12} autoComplete="off" />
+              </label>
+              <button id="new" disabled={busy}>
+                Create local workspace
+              </button>
+              <button disabled={busy}>Unlock</button>
+            </form>
+          )}
+        </details>
+      )}
       <div className="bench">
         <section className="screen">
           <video
@@ -634,8 +647,9 @@ export default function Editor() {
             Project JSON
           </button>
           <p>
-            Video export runs in real time. Trim points are approximate. Keep private material out of the source clip. Motion templates are silent. Your browser chooses MP4 or
-            WebM. Review your download before sharing.
+            Video export runs in real time. Trim points are approximate. Keep private material out
+            of the source clip. Motion templates are silent. Your browser chooses MP4 or WebM.
+            Review your download before sharing.
           </p>
           {p.history.map((s, i) => (
             <p key={i}>{s}</p>
@@ -647,8 +661,8 @@ export default function Editor() {
         <p>
           Use only material you own or have permission to share. Workspace names are visible on this
           device. Draft text is encrypted locally. Downloads are separate, unencrypted files. Delete
-          saved projects above and remove downloads separately. No cloud sign-in, social
-          connections, scheduled posts, fees or revenue sharing in this beta.
+          saved projects above and remove downloads separately. No social connections, scheduled
+          posts, fees or revenue sharing in this beta.
         </p>
         <a href="mailto:creative@mpdee.co.uk?subject=Studio%20support">Report misuse or get help</a>{' '}
         · <Link href="/">MPDEE Creative</Link>

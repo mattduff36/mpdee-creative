@@ -1,0 +1,237 @@
+import { Pool } from 'pg';
+import { betterAuth } from 'better-auth';
+import { emailOTP } from 'better-auth/plugins';
+import { createHmac, randomUUID } from 'node:crypto';
+import { z } from 'zod';
+const platform = z.enum(['YouTube', 'Facebook', 'Instagram', 'TikTok']);
+const text = z.string().max(64);
+const project = z
+  .object({
+    title: text,
+    idea: z.string().max(44),
+    kind: z.enum(['Tutorial', 'Before and after', 'Announcement']),
+    colour: z.string().regex(/^#[0-9a-f]{6}$/i),
+    style: z.enum(['Sunset', 'Orbit', 'Pulse']),
+    words: z.array(text).length(3),
+    ratio: z.enum(['Vertical', 'Square', 'Landscape']),
+    fit: z.enum(['Fit', 'Fill']),
+    start: z.number().min(0),
+    end: z.number().max(60),
+    notes: z.record(platform, z.string().max(600)),
+    network: platform,
+    source: z.boolean(),
+  })
+  .strict()
+  .refine((d) => d.end - d.start >= 1);
+const actor = z.string().min(1).max(128);
+const mail = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(200)
+  .email()
+  .refine((x) => x !== 'admin@mpdee.co.uk');
+const input = z.discriminatedUnion('op', [
+  z.object({ op: z.literal('code'), email: mail }).strict(),
+  z.object({ op: z.literal('verify'), email: mail, otp: z.string().regex(/^\d{8}$/) }).strict(),
+  z
+    .object({
+      op: z.literal('save'),
+      actor,
+      data: project,
+      id: z.string().uuid().optional(),
+      revision: z.number().int().min(1).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      op: z.literal('remove'),
+      actor,
+      id: z.string().uuid(),
+      revision: z.number().int().min(1),
+    })
+    .strict(),
+  z.object({ op: z.enum(['logout', 'revoke', 'delete', 'export']), actor }).strict(),
+]);
+const response = (data: object, status = 200) =>
+  Response.json(data, {
+    status,
+    headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' },
+  });
+const reject = (status: number) => response({ ok: false }, status);
+export function creatorService(
+  pool: Pool,
+  origin: string,
+  secret: string,
+  available: () => Promise<boolean>,
+  send: (email: string, otp: string) => Promise<void>,
+) {
+  const hash = (s: string) => createHmac('sha256', secret).update(s).digest('hex');
+  const auth = betterAuth({
+    database: pool,
+    secret: hash('mpdee.creator.auth.v1'),
+    baseURL: origin,
+    basePath: '/api/creator',
+    trustedOrigins: [origin],
+    user: { modelName: 'creator_user' },
+    session: { modelName: 'creator_session', expiresIn: 86400, disableSessionRefresh: true },
+    verification: { modelName: 'creator_verification' },
+    account: { modelName: 'creator_account' },
+    advanced: {
+      cookiePrefix: 'mpdee-creator',
+      useSecureCookies: true,
+      ipAddress: { disableIpTracking: true },
+    },
+    rateLimit: { enabled: false },
+    plugins: [
+      emailOTP({
+        otpLength: 8,
+        storeOTP: 'hashed',
+        allowedAttempts: 4,
+        expiresIn: 300,
+        async sendVerificationOTP({ email, otp, type }) {
+          if (type !== 'sign-in' || !mail.safeParse(email).success) throw Error('Invalid request');
+          await send(email, otp);
+        },
+      }),
+    ],
+  });
+  async function allow(id: string, max: number, seconds: number) {
+    const result = await pool.query(
+      `insert into creator_budget(key,hits,expires) values($1,1,now()+$2*interval '1 second')
+ on conflict(key) do update set hits=case when creator_budget.expires<=now() then 1 else creator_budget.hits+1 end,
+ expires=case when creator_budget.expires<=now() then excluded.expires else creator_budget.expires end
+ where creator_budget.expires<=now() or creator_budget.hits<$3 returning hits`,
+      [hash(id), seconds, max],
+    );
+    return result.rowCount === 1;
+  }
+  async function handle(r: Request) {
+    if (
+      new URL(r.url).origin !== origin ||
+      (r.headers.get('sec-fetch-site') &&
+        !['same-origin', 'none'].includes(r.headers.get('sec-fetch-site')!))
+    )
+      return reject(403);
+    const ip =
+      r.headers.get('x-vercel-forwarded-for')?.split(',')[0] ||
+      r.headers.get('x-real-ip') ||
+      'shared';
+    const headers = new Headers({
+      cookie: r.headers.get('cookie') || '',
+      origin,
+      'content-type': 'application/json',
+    });
+    let body: z.infer<typeof input> | undefined;
+    if (r.method === 'POST') {
+      if (
+        r.headers.get('origin') !== origin ||
+        r.headers.get('content-type') !== 'application/json'
+      )
+        return reject(403);
+      const size = Number(r.headers.get('content-length'));
+      if (!Number.isInteger(size) || size <= 0 || size > 16384) return reject(413);
+      const parsed = input.safeParse(await r.json().catch(() => null));
+      if (!parsed.success) return reject(400);
+      body = parsed.data;
+      if (!(await allow('ip' + ip, 50, 60))) return reject(429);
+      if (body.op === 'code' || body.op === 'verify') {
+        const code = body.op === 'code';
+        if (
+          !(await allow(body.op + ip, code ? 4 : 12, 900)) ||
+          !(await allow(body.op + ':' + body.email, code ? 2 : 8, 900))
+        )
+          return reject(429);
+        if (code) {
+          if (!(await available())) return reject(503);
+          if (!(await allow('daily', 15, 86400))) return reject(429);
+          await pool.query('delete from creator_budget where expires<now()');
+          await pool.query('delete from creator_session where "expiresAt"<now()');
+          await pool.query('delete from creator_verification where "expiresAt"<now()');
+        }
+        const path = code ? '/email-otp/send-verification-otp' : '/sign-in/email-otp';
+        const result = await auth.handler(
+          new Request(origin + '/api/creator' + path, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(
+              body.op === 'code'
+                ? { email: body.email, type: 'sign-in' }
+                : { email: body.email, otp: body.otp },
+            ),
+          }),
+        );
+        if (!result.ok) return reject(code ? 503 : 401);
+        const res = response({ ok: true });
+        if (!code)
+          for (const c of result.headers.getSetCookie()) res.headers.append('Set-Cookie', c);
+        return res;
+      }
+    } else if (r.method !== 'GET') return reject(405);
+    const session = await auth.api.getSession({ headers });
+    if (!session?.user.emailVerified) {
+      if (!body) return response({ signed: false, available: await available() });
+      return reject(401);
+    }
+    const who = session.user.id;
+    if (body && (!('actor' in body) || body.actor !== who)) return reject(403);
+    if (body?.op === 'delete') {
+      if (Date.now() - session.session.createdAt.getTime() > 300000) return reject(401);
+      await pool.query(
+        `with forget as (delete from creator_verification where identifier=$2)
+ delete from creator_user where id=$1`,
+        [who, 'sign-in-otp-' + session.user.email],
+      );
+      return response({ deleted: true });
+    }
+    if (body?.op === 'logout' || body?.op === 'revoke') {
+      await pool.query(
+        'delete from creator_session where "userId"=$1' +
+          (body.op === 'logout' ? ' and id=$2' : ''),
+        body.op === 'logout' ? [who, session.session.id] : [who],
+      );
+      return response({ signed: false });
+    }
+    if (body?.op === 'save') {
+      if (body.id) {
+        if (!body.revision) return reject(400);
+        const result = await pool.query(
+          'update creator_project set data=$1,revision=revision+1,updated=now() where owner_id=$2 and id=$3 and revision=$4 returning id',
+          [body.data, who, body.id, body.revision],
+        );
+        if (!result.rowCount) return reject(409);
+      } else {
+        if (body.revision) return reject(400);
+        const c = await pool.connect();
+        try {
+          await c.query('begin');
+          await c.query('select id from creator_user where id=$1 for update', [who]);
+          const added = await c.query(
+            'insert into creator_project(id,owner_id,data) select $1,$2,$3 where (select count(*) from creator_project where owner_id=$2)<5 returning id',
+            [randomUUID(), who, body.data],
+          );
+          await c.query('commit');
+          if (!added.rowCount) return reject(409);
+        } catch (e) {
+          await c.query('rollback');
+          throw e;
+        } finally {
+          c.release();
+        }
+      }
+    }
+    if (body?.op === 'remove') {
+      const removed = await pool.query(
+        'delete from creator_project where owner_id=$1 and id=$2 and revision=$3',
+        [who, body.id, body.revision],
+      );
+      if (!removed.rowCount) return reject(409);
+    }
+    const saved = await pool.query(
+      'select id,data,updated,revision from creator_project where owner_id=$1 order by updated desc limit 5',
+      [who],
+    );
+    return response({ signed: true, actor: who, email: session.user.email, projects: saved.rows });
+  }
+  return handle;
+}

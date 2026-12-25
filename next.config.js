@@ -2,7 +2,7 @@
 const nextConfig = {
   trailingSlash: false,
   async headers() {
-    return ["/create/:path*", "/studio/:path*", "/api/studio/:path*", "/api/auth/:path*"].map(
+    return ["/api/creator", "/create/:path*", "/studio/:path*", "/api/studio/:path*", "/api/auth/:path*"].map(
       (source) => ({
         source,
         headers: [
