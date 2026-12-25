@@ -1,4 +1,5 @@
 // Explicitly additive. No changes to the existing owner schema.
+import { passkey } from '@better-auth/passkey';
 import pg from 'pg';
 import { getMigrations } from 'better-auth/db/migration';
 const url = process.env.DATABASE_URL;
@@ -7,6 +8,7 @@ const pool = new pg.Pool({ connectionString: url, max: 2 });
 try {
   const config = {
     database: pool,
+    plugins: [passkey({ schema: { passkey: { modelName: 'creator_key' } } })],
     user: { modelName: 'creator_user' },
     session: { modelName: 'creator_session' },
     account: { modelName: 'creator_account' },
@@ -36,6 +38,7 @@ try {
       await c.query("SET LOCAL lock_timeout='3s'");
       await c.query(sql);
       await c.query(`
+ create unique index if not exists creator_key_unique on creator_key("credentialID");
  create table if not exists creator_project(
  id uuid primary key, owner_id text not null references creator_user(id) on delete cascade,
  revision integer not null default 1, data jsonb not null check(octet_length(data::text)<=16384),

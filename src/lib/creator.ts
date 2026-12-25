@@ -1,3 +1,4 @@
+import { passkey } from '@better-auth/passkey';
 import { Pool } from 'pg';
 import { betterAuth } from 'better-auth';
 import { emailOTP } from 'better-auth/plugins';
@@ -30,8 +31,15 @@ const mail = z
   .toLowerCase()
   .max(200)
   .email()
-  .refine((x) => x !== 'admin@mpdee.co.uk');
+  .refine((x) => x !== 'admin@mpdee.co.uk' && !x.endsWith('.invalid'));
 const input = z.discriminatedUnion('op', [
+  z
+    .object({
+      op: z.enum(['register', 'login', 'backup']),
+      actor: z.string().optional(),
+      credential: z.record(z.string(), z.unknown()).optional(),
+    })
+    .strict(),
   z.object({ op: z.literal('code'), email: mail }).strict(),
   z.object({ op: z.literal('verify'), email: mail, otp: z.string().regex(/^\d{8}$/) }).strict(),
   z
@@ -84,6 +92,36 @@ export function creatorService(
     },
     rateLimit: { enabled: false },
     plugins: [
+      passkey({
+        rpID: new URL(origin).hostname,
+        rpName: 'MPDEE Creative',
+        origin,
+        schema: { passkey: { modelName: 'creator_key' } },
+        authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+        registration: {
+          requireSession: false,
+          async resolveUser() {
+            const id = randomUUID();
+            return { id, name: 'Creator ' + id.slice(0, 8) };
+          },
+          async afterVerification({ ctx, user }) {
+            if (ctx.context.session?.user?.id) {
+              if (ctx.context.session.user.id !== user.id) throw Error('Wrong account');
+              return { userId: user.id };
+            }
+            if (!z.string().uuid().safeParse(user.id).success) throw Error('Registration expired');
+            const created = await ctx.context.internalAdapter.createUser(
+              {
+                name: user.name,
+                email: 'key-' + user.id + '@creator.invalid',
+                emailVerified: false,
+              },
+              { method: 'passkey' },
+            );
+            return { userId: created.id };
+          },
+        },
+      }),
       emailOTP({
         otpLength: 8,
         storeOTP: 'hashed',
@@ -135,6 +173,56 @@ export function creatorService(
       if (!parsed.success) return reject(400);
       body = parsed.data;
       if (!(await allow('ip' + ip, 50, 60))) return reject(429);
+      if (body.op === 'login' || body.op === 'register' || body.op === 'backup') {
+        const current = await auth.api.getSession({ headers });
+        if (body.op === 'backup') {
+          if (
+            !current ||
+            body.actor !== current.user.id ||
+            Date.now() - current.session.createdAt.getTime() > 300000
+          )
+            return reject(401);
+          const count = await pool.query('select id from creator_key where "userId"=$1', [
+            current.user.id,
+          ]);
+          if (count.rows.length >= 3) return reject(409);
+        } else if (current) return reject(409);
+        const verify = !!body.credential;
+        const register = body.op !== 'login';
+        if (!(await allow('key' + ip, 24, 900))) return reject(429);
+        if (!verify) {
+          if (!(await allow('keyOptions', 2000, 86400))) return reject(429);
+          await pool.query('delete from creator_verification where "expiresAt"<now()');
+          await pool.query('delete from creator_session where "expiresAt"<now()');
+          await pool.query('delete from creator_budget where expires<now()');
+        }
+        if (verify && body.op === 'register' && !(await allow('registrations', 100, 86400)))
+          return reject(429);
+        const path = register
+          ? verify
+            ? 'verify-registration'
+            : 'generate-register-options'
+          : verify
+            ? 'verify-authentication'
+            : 'generate-authenticate-options';
+        const result = await auth.handler(
+          new Request(origin + '/api/creator/passkey/' + path, {
+            method: verify ? 'POST' : 'GET',
+            headers,
+            body: verify
+              ? JSON.stringify({
+                  response: body.credential,
+                  ...(register ? { createSession: true } : {}),
+                })
+              : undefined,
+          }),
+        );
+        if (!result.ok) return reject(401);
+        const res = response(verify ? { ok: true } : { options: await result.json() });
+        for (const cookie of result.headers.getSetCookie())
+          res.headers.append('Set-Cookie', cookie);
+        return res;
+      }
       if (body.op === 'code' || body.op === 'verify') {
         const code = body.op === 'code';
         if (
@@ -169,7 +257,10 @@ export function creatorService(
       }
     } else if (r.method !== 'GET') return reject(405);
     const session = await auth.api.getSession({ headers });
-    if (!session?.user.emailVerified) {
+    if (
+      !session ||
+      (!session.user.emailVerified && !session.user.email.endsWith('@creator.invalid'))
+    ) {
       if (!body) return response({ signed: false, available: await available() });
       return reject(401);
     }
@@ -231,7 +322,12 @@ export function creatorService(
       'select id,data,updated,revision from creator_project where owner_id=$1 order by updated desc limit 5',
       [who],
     );
-    return response({ signed: true, actor: who, email: session.user.email, projects: saved.rows });
+    return response({
+      signed: true,
+      actor: who,
+      email: session.user.emailVerified ? session.user.email : session.user.name,
+      projects: saved.rows,
+    });
   }
   return handle;
 }

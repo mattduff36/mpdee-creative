@@ -36,7 +36,7 @@ async function creator(r: Request) {
       });
       const auth = { Authorization: 'Bearer ' + key };
       async function free() {
-        const result = await fetch('https://api.resend.com/domains?limit=1', {
+        const result = await fetch('https://api.resend.com/emails?limit=1', {
           cache: 'no-store',
           headers: auth,
           signal: timeout(),
@@ -44,9 +44,10 @@ async function creator(r: Request) {
         const day = result.headers.get('x-resend-daily-quota'),
           month = result.headers.get('x-resend-monthly-quota');
         await result.body?.cancel();
-        if (process.env.VERCEL_ENV === 'preview'){
-          const state=(x:string|null)=>x===null?'missing':/^\d+$/.test(x)?'numeric':'other'
-          console.info('creator-email-check', result.status,state(day),state(month))
+        if (process.env.VERCEL_ENV === 'preview') {
+          const state = (x: string | null) =>
+            x === null ? 'missing' : /^\d+$/.test(x) ? 'numeric' : 'other';
+          console.info('creator-email-check', result.status, state(day), state(month));
         }
         return (
           !!day &&

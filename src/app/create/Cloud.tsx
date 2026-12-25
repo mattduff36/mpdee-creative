@@ -82,6 +82,7 @@ export default function Cloud({
         body.revision = row.revision;
       }
       const endpoint = '/api/creator';
+      const keyAction = ['login', 'register', 'backup'].includes(op);
       const read = () =>
         fetch(endpoint, {
           cache: 'no-store',
@@ -98,13 +99,28 @@ export default function Cloud({
               redirect: 'error',
               signal: AbortSignal.timeout(18000),
             });
+      if (r.ok && keyAction) {
+        const { options } = await r.json();
+        const { startAuthentication, startRegistration } = await import('@simplewebauthn/browser');
+        const credential =
+          op === 'login'
+            ? await startAuthentication({ optionsJSON: options })
+            : await startRegistration({ optionsJSON: options });
+        r = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...body, credential }),
+          redirect: 'error',
+          signal: AbortSignal.timeout(18000),
+        });
+      }
       if (!r.ok) {
         if (r.status === 401 || r.status === 403) {
           if (state) close();
           say(
             op === 'verify'
               ? 'Code expired or incorrect.'
-              : 'Sign in again with a fresh code. Deletion requires a sign-in within five minutes.',
+              : 'Sign in again. Adding a key or deleting an account requires a sign-in within five minutes.',
           );
           return;
         }
@@ -129,7 +145,7 @@ export default function Cloud({
         say('Check your inbox for the eight-digit code. It expires in five minutes.');
         return;
       }
-      if (op === 'verify') {
+      if (op === 'verify' || keyAction) {
         code('');
         r = await read();
         if (!r.ok) throw Error();
@@ -146,7 +162,7 @@ export default function Cloud({
         say(
           result.available
             ? 'Use your email to create or reopen a workspace.'
-            : 'Creator email unavailable. Free sending capacity could not be confirmed. You can still edit and save locally.',
+            : 'Email codes are currently unavailable. Use a passkey or keep working locally.',
         );
         return;
       }
@@ -187,7 +203,11 @@ export default function Cloud({
             ? 'Project removed.'
             : 'Private workspace opened.',
       );
-    } catch {
+    } catch (e) {
+      if (e instanceof DOMException) {
+        say('Passkey operation stopped. Check your account before trying again.');
+        return;
+      }
       say(
         'Could not confirm this request. Check your workspace before retrying. Local editing remains available.',
       );
@@ -206,12 +226,20 @@ export default function Cloud({
         {state ? 'Creator account · ' + state.email : 'Creator account · online text drafts'}
       </summary>
       <p>
-        Optional passwordless access. We use your email for verification and recovery. Request a
-        fresh code to regain access. Save up to five projects with titles, captions and settings.
+        Use a passkey to create a private account. Keep a synced passkey or add a second device. We
+        cannot recover lost passkeys. Save up to five projects with titles, captions and settings.
         Footage and export history stay on your device.
       </p>
       <p aria-live="polite">{msg}</p>
       <fieldset disabled={blocked || waiting}>
+        {!state && (
+          <>
+            <button className="primary" onClick={() => act('register')}>
+              Create with passkey
+            </button>
+            <button onClick={() => act('login')}>Sign in with passkey</button>
+          </>
+        )}
         {!state && ready && (
           <form
             onSubmit={(e) => {
@@ -285,6 +313,7 @@ export default function Cloud({
                 </button>
               </div>
             ))}
+            <button onClick={() => act('backup')}>Add backup passkey</button>
             <button onClick={() => act('export')}>Export account</button>
             <button onClick={() => act('logout')}>Sign out</button>
             <button onClick={() => act('revoke')}>Sign out everywhere</button>
