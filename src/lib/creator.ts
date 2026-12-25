@@ -177,6 +177,8 @@ export function creatorService(
   const hash = (s: string) => createHmac('sha256', secret).update(s).digest('hex');
   const auth = betterAuth({
     database: pool,
+    // Keep provider errors and authentication payloads out of runtime logs.
+    logger: { disabled: true },
     secret: hash('mpdee.creator.auth.v1'),
     baseURL: origin,
     basePath: '/api/creator',

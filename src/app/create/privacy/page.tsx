@@ -24,6 +24,12 @@ export default function Privacy() {
         responsible for checking your exports, captions, music rights, AI disclosures and audience
         settings. Do not upload unlawful, harmful or confidential material.
       </p>
+      <h2>Site analytics</h2>
+      <p>
+        Our public homepage uses Google Analytics to measure visits and referrals across MPDEE
+        sites. The editor opens in a separate page without that analytics script. See{' '}
+        <a href="https://policies.google.com/privacy">Google’s privacy policy</a>.
+      </p>
       <h2>Local editing</h2>
       <p>
         Editing and rendering happen in your browser. Local workspace names are visible on this

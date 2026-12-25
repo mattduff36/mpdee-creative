@@ -99,7 +99,9 @@ export default function Navigation() {
           aria-label="Main navigation"
           className={open ? 'main-nav is-open' : 'main-nav'}
         >
-          {navigation.map(item => (
+          {navigation.map(item => item.href === '/create' ? (
+            <a key={item.href} href={item.href}>{item.label}</a>
+          ) : (
             <Link key={item.href} href={item.href} onClick={() => setOpen(false)}>
               {item.label}
             </Link>

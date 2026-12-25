@@ -26,6 +26,7 @@ export async function creator(r: Request) {
         idleTimeoutMillis: 5000,
         connectionTimeoutMillis: 6000,
       });
+      pool.on('error', () => console.error('Creator database connection interrupted'));
       const auth = { Authorization: 'Bearer ' + key };
       async function free() {
         if (!from || !key) return false;
