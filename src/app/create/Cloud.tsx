@@ -22,7 +22,7 @@ export default function Cloud({
   draft: Project;
   blocked: boolean;
   open: (p: Project) => void;
-  onAccount: (value: boolean) => void;
+  onAccount: (value: string) => void;
 }) {
   const [state, set] = useState<Account | null>(null),
     [ready, enable] = useState(false),
@@ -33,10 +33,11 @@ export default function Cloud({
     [issued, issue] = useState(false);
   const running = useRef(false),
     last = useRef(Date.now());
+  const tab = useRef('');
   const selected = state?.projects.find((d) => 'cloud:' + d.id === draft.id);
   function close() {
     set(null);
-    onAccount(false);
+    onAccount('');
     open(initial());
     mail('');
     code('');
@@ -62,6 +63,28 @@ export default function Cloud({
       clearInterval(id);
       window.removeEventListener('pointerdown', touch);
       window.removeEventListener('keydown', touch);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
+  useEffect(() => {
+    if (!state) return;
+    const refresh = () => {
+      close();
+      say('Account activity in another tab. Reopen your workspace.');
+    };
+    const bus =
+      typeof BroadcastChannel === 'function' ? new BroadcastChannel('mpdee-creator-session') : null;
+    if (bus)
+      bus.onmessage = (e) => {
+        if (e.data !== tab.current) refresh();
+      };
+    const shown = (e: PageTransitionEvent) => {
+      if (e.persisted) refresh();
+    };
+    window.addEventListener('pageshow', shown);
+    return () => {
+      bus?.close();
+      window.removeEventListener('pageshow', shown);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
@@ -167,9 +190,32 @@ export default function Cloud({
         if (!r.ok) throw Error();
       }
       const result = await r.json();
+      if (
+        ['register', 'login', 'verify', 'logout', 'revoke', 'delete'].includes(op) &&
+        typeof BroadcastChannel === 'function'
+      ) {
+        const bus = new BroadcastChannel('mpdee-creator-session');
+        tab.current ||= crypto.randomUUID();
+        bus.postMessage(tab.current);
+        bus.close();
+      }
+      let clean = true;
+      if (state && (op === 'delete' || op === 'remove')) {
+        try {
+          await (await import('./device')).erase(state.actor, op === 'delete' ? '' : row!.id);
+        } catch {
+          clean = false;
+        }
+      }
       if (op === 'logout' || op === 'revoke' || op === 'delete') {
         close();
-        say(op === 'delete' ? 'Account and cloud drafts deleted.' : 'Signed out.');
+        say(
+          !clean
+            ? 'Account deleted. Clear browser site data to remove leftover encrypted media.'
+            : op === 'delete'
+              ? 'Account and cloud drafts deleted.'
+              : 'Signed out.',
+        );
         return;
       }
       if (!result.signed) {
@@ -208,7 +254,7 @@ export default function Cloud({
         result.projects.find((d: Draft) => d.id === selected.id)?.revision !== selected.revision
       )
         tag('');
-      onAccount(true);
+      onAccount(result.actor);
       set(result);
       if (op === 'journal') {
         say('Private journal saved.');
@@ -218,9 +264,11 @@ export default function Cloud({
       code('');
       say(
         op === 'save'
-          ? 'Saved online. Reselect footage after opening a saved project.'
+          ? 'Text saved online. Save a separate device copy to keep media here.'
           : op === 'remove'
-            ? 'Project removed.'
+            ? clean
+              ? 'Project removed.'
+              : 'Project removed. Clear all device copies to clean remaining encrypted media.'
             : 'Private workspace opened.',
       );
     } catch (e) {

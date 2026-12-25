@@ -3,6 +3,8 @@ import Planner from './Planner';
 import { candidates, makeRecorder, container } from './recording';
 import Brief from './Brief';
 import { modes } from './motion';
+import Library from './Library';
+import type { Take } from './device';
 import Cloud from './Cloud';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
@@ -28,7 +30,11 @@ export default function Editor() {
   const [compact, compress] = useState(false);
   const [shareClip, share] = useState<File | null>(null);
   const [rendered, keep] = useState<{ key: string; file: File } | null>(null);
-  const [online, setOnline] = useState(false);
+  const [online, setOnline] = useState('');
+  const [deviceBusy, working] = useState(false),
+    [clip, rememberClip] = useState<File>(),
+    [still, showStill] = useState<{ file: File; bitmap: ImageBitmap }>();
+  useEffect(() => () => still?.bitmap.close(), [still]);
   const [p, set] = useState(initial),
     [vault, store] = useState<Vault | null>(null),
     [status, say] = useState('Try the sample or start a new draft.'),
@@ -74,7 +80,7 @@ export default function Editor() {
   useEffect(() => {
     share(null);
     keep(null);
-  }, [renderKey, rights, voice]);
+  }, [renderKey, rights, voice, still]);
   const length = p.end - p.start;
   const valid =
     Number.isFinite(length) &&
@@ -84,6 +90,9 @@ export default function Editor() {
     (!p.source || (!!duration && p.end <= duration + 0.001));
   const error = (e: unknown) => say(e instanceof Error ? e.message : 'Please retry.');
   function clear() {
+    controller.current?.abort();
+    rememberClip(undefined);
+    showStill(undefined);
     share(null);
     keep(null);
     resetBrief((k) => k + 1);
@@ -104,7 +113,11 @@ export default function Editor() {
     clear();
     set(project);
     confirmRights(false);
-    say(project.source ? 'Reselect the original clip and check your trim.' : 'Draft ready.');
+    say(
+      project.source
+        ? 'Restore your device copy or reselect the clip and check your trim.'
+        : 'Draft ready.',
+    );
   }
   function lock() {
     controller.current?.abort();
@@ -143,10 +156,29 @@ export default function Editor() {
     if (!busy && valid && canvas.current) {
       const v = player.current;
       if (v && duration) v.currentTime = Math.min(p.start + time, p.end - 0.01);
-      draw(canvas.current, p, Math.min(length, time), duration && v ? v : undefined);
+      draw(canvas.current, p, Math.min(length, time), duration && v ? v : undefined, still?.bitmap);
     }
-  }, [busy, p, time, duration, length, valid]);
-  async function select(f: File) {
+  }, [busy, p, time, duration, length, valid, still]);
+  async function restore({ draft, assets }: Take) {
+    const token = generation.current;
+    const bitmap = assets.image
+      ? await (await import('./device')).picture(assets.image)
+      : undefined;
+    if (token !== generation.current) {
+      bitmap?.close();
+      return;
+    }
+    if (assets.video) {
+      await select(assets.video, draft);
+      return;
+    }
+    clear();
+    set(draft);
+    if (bitmap && assets.image) showStill({ file: assets.image, bitmap });
+    attach(assets.voice || null);
+    say('Editable copy opened.');
+  }
+  async function select(f: File, restored?: Project) {
     const prev = p.source && !duration;
     clear();
     const token = generation.current;
@@ -179,6 +211,12 @@ export default function Editor() {
         throw Error('Choose a 1–60 second video up to 1080p with a readable duration.');
       const d = Math.min(60, Math.floor(v.duration * 100) / 100);
       limit(d);
+      rememberClip(f);
+      if (restored) {
+        set(restored);
+        say('Restored clip and trim.');
+        return;
+      }
       patch({
         source: true,
         ...(prev && p.end <= d ? {} : { start: 0, end: d }),
@@ -189,6 +227,7 @@ export default function Editor() {
       if (token === generation.current) {
         clear();
         patch({ source: false });
+        if (restored) throw e;
         error(e);
       }
     } finally {
@@ -206,7 +245,7 @@ export default function Editor() {
         return;
       }
       store({ ...vault, projects: next });
-      say('Saved locally. Video files are never stored.');
+      say('Saved locally. This text workspace excludes media.');
     } catch (e) {
       error(e);
     } finally {
@@ -293,7 +332,7 @@ export default function Editor() {
           });
       }
       if (ac.signal.aborted) throw Error('Cancelled.');
-      draw(c, p, 0, p.source ? v : undefined);
+      draw(c, p, 0, p.source ? v : undefined, still?.bitmap);
       let done: Promise<void> | undefined;
       if (record) {
         const capture = stream!;
@@ -350,7 +389,7 @@ export default function Editor() {
         const step = () => {
           const t = p.source ? v.currentTime - p.start : (performance.now() - start) / 1000;
           if (ac.signal.aborted) return ac.signal.onabort?.call(ac.signal, new Event('abort'));
-          draw(c, p, t, p.source ? v : undefined);
+          draw(c, p, t, p.source ? v : undefined, still?.bitmap);
           progress(Math.min(100, Math.round((100 * t) / length)));
           if (t >= length || (p.source && v.ended)) {
             clearTimeout(timer);
@@ -429,12 +468,20 @@ export default function Editor() {
       {!vault && (
         <Cloud
           draft={p}
-          blocked={busy || loading}
+          blocked={busy || loading || deviceBusy}
           open={open}
           tag={(id) => patch({ id })}
           onAccount={setOnline}
         />
       )}
+      <Library
+        take={{ draft: p, assets: { video: clip, image: still?.file, voice: voice || undefined } }}
+        actor={online}
+        restore={restore}
+        rights={rights}
+        disabled={busy || loading}
+        working={working}
+      />
       {!online && (
         <details>
           <summary>
@@ -563,11 +610,11 @@ export default function Editor() {
             </>
           ) : (
             <>
-              <button disabled={!valid || loading} onClick={() => play(false)}>
+              <button disabled={!valid || loading || deviceBusy} onClick={() => play(false)}>
                 Preview
               </button>
               <button
-                disabled={!valid || loading || !rights || support === ''}
+                disabled={!valid || loading || deviceBusy || !rights || support === ''}
                 className="primary"
                 onClick={() => play(true)}
               >
@@ -590,7 +637,7 @@ export default function Editor() {
           )}
           {!valid && <p>Choose a valid trim of 1–60 seconds. Reselect any missing source video.</p>}
         </section>
-        <fieldset disabled={busy} className="controls">
+        <fieldset disabled={busy || deviceBusy} className="controls">
           <h2>01　Source</h2>
           <button onClick={() => open({ ...initial(), idea: '', title: '', words: ['', '', ''] })}>
             New draft
@@ -607,6 +654,7 @@ export default function Editor() {
                 confirmRights(e.target.checked);
                 if (!e.target.checked) {
                   attach(null);
+                  showStill(undefined);
                   if (!loading) generation.current++;
                 }
                 if (!e.target.checked && p.source) {
@@ -634,6 +682,39 @@ export default function Editor() {
             1–60 seconds · 50 MiB · 1080p maximum. Chrome desktop recommended. Editing stays on this
             device.
           </small>
+          {!p.source && (
+            <>
+              <label>
+                Still image · PNG or JPEG
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  disabled={!rights || loading}
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!f) return;
+                    const token = ++generation.current;
+                    load(true);
+                    try {
+                      const bitmap = await (await import('./device')).picture(f);
+                      if (token !== generation.current) {
+                        bitmap.close();
+                        return;
+                      }
+                      showStill({ file: f, bitmap });
+                      say('Image ready. Edit captions and crop below.');
+                    } catch (e) {
+                      error(e);
+                    } finally {
+                      if (token === generation.current) load(false);
+                    }
+                  }}
+                />
+              </label>
+              {still && <button onClick={() => showStill(undefined)}>Remove image</button>}
+            </>
+          )}
           {(p.source || loading) && (
             <button
               onClick={() => {
@@ -653,7 +734,7 @@ export default function Editor() {
               onChange={(e) => patch({ idea: e.target.value })}
             />
           </label>
-          {!p.source && (
+          {!p.source && !still && (
             <Brief
               key={briefKey}
               p={p}
@@ -748,7 +829,7 @@ export default function Editor() {
                 ))}
               </select>
             </label>
-            {p.source ? (
+            {p.source || still ? (
               <label>
                 Crop
                 <select value={p.fit} onChange={(e) => patch({ fit: e.target.value })}>

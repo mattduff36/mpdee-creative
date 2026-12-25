@@ -116,6 +116,7 @@ function publicationKey(r: { url: string; network: string }) {
   return id ? r.network + ':' + id : '';
 }
 const input = z.discriminatedUnion('op', [
+  z.object({ op: z.literal('device'), actor, id: z.string().uuid() }).strict(),
   z
     .object({
       op: z.literal('journal'),
@@ -380,6 +381,16 @@ export function creatorService(
     }
     const who = session.user.id;
     if (body && (!('actor' in body) || body.actor !== who)) return reject(403);
+    if (body?.op === 'device') {
+      const match = await pool.query('select id from creator_project where owner_id=$1 and id=$2', [
+        who,
+        body.id,
+      ]);
+      if (!match.rowCount) return reject(404);
+      return response({
+        key: hash('creator.device.v1.' + JSON.stringify([who, match.rows[0].id])),
+      });
+    }
     if (body?.op === 'delete') {
       if (Date.now() - session.session.createdAt.getTime() > 300000) return reject(401);
       await pool.query(

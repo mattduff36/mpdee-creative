@@ -28,7 +28,7 @@ const call = async (user, payload, expected = 200, source = origin) => {
         origin: source,
         'content-type': 'application/json',
         'content-length': String(body?.length || 0),
-        'x-real-ip': prefix,
+        'x-real-ip': user === b ? prefix + '-b' : prefix,
       },
       body,
     }),
@@ -89,6 +89,13 @@ try {
   const save = { op: 'save', actor: x, data };
   await call(a, { ...save, data: { ...data, owner_id: y } }, 400);
   const first = (await call(a, save)).projects[0];
+  const accessKey = { op: 'device', actor: x, id: first.id };
+  await call({}, accessKey, 401);
+  await call(b, accessKey, 403);
+  await call(b, { ...accessKey, actor: y }, 404);
+  const privateKey = (await call(a, accessKey)).key;
+  assert.match(privateKey, /^[0-9a-f]{64}$/);
+  assert(!JSON.stringify(await call(a, { op: 'export', actor: x })).includes(privateKey));
   const update = { ...save, id: first.id, revision: first.revision };
   await call(b, update, 403);
   await call(b, { ...update, actor: y }, 409);
@@ -138,6 +145,8 @@ try {
   assert.deepEqual(committed.projects[0].journal, [entry]);
   await call(a, log, 409);
   const second = (await call(a, save)).projects.find((p) => p.id !== first.id);
+  assert.notEqual((await call(a, { ...accessKey, id: second.id })).key, privateKey);
+  assert.equal((await call(a, accessKey)).key, privateKey);
   const other = { ...log, id: second.id, revision: 1 };
   await call(
     a,
@@ -171,6 +180,10 @@ try {
   );
   await call(b, { op: 'export', actor: y }, 401);
   await call(b, { ...other, id: separate.id, actor: y }, 401);
+  await call(a, accessKey, 404);
+  console.log(
+    'PASS private key gating, stable restore, project separation, deletion and export exclusion',
+  );
   await login(c, A);
   await call(c, { op: 'revoke', actor: x });
   await call(a, save, 401);

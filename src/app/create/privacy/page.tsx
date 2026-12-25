@@ -31,6 +31,21 @@ export default function Privacy() {
         workspace in the editor or clear site data. Your original media and downloaded files remain
         under your control.
       </p>
+      <h2>Optional device copies</h2>
+      <p>
+        Save encrypted device copy stores a snapshot of your media and edit settings in this
+        browser. Your project authorisation is checked online before access. The media is not sent
+        to Studio servers. Signing out clears the open edit and leaves encrypted copies for your
+        return. Clear project copy or Clear all my device copies removes saved files on this
+        browser. Deleting online projects removes access to their keys. Use browser site settings to
+        remove orphaned data on other devices. Storage may be evicted or unavailable in private
+        browsing.
+      </p>
+      <p>
+        Editable .mpdee archives are unencrypted and contain original media including any embedded
+        metadata. Keep them private. They do not contain the journal, account credentials or Buffer
+        authorisation. Clearing browser data does not delete downloads.
+      </p>
       <h2>Online projects</h2>
       <p>
         With a creator account we store your account identifier, passkey public credentials, sign-in

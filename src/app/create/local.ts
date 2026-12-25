@@ -85,7 +85,13 @@ export function cues(p: Project) {
     .map(([a, b, s], i) => [i + 1, a + ' --> ' + b, s].join('\n'))
     .join('\n\n');
 }
-export function draw(c: HTMLCanvasElement, p: Project, t: number, v?: HTMLVideoElement) {
+export function draw(
+  c: HTMLCanvasElement,
+  p: Project,
+  t: number,
+  v?: HTMLVideoElement,
+  still?: ImageBitmap,
+) {
   const g = c.getContext('2d')!,
     [w, h] = formats[p.ratio];
   if (c.width !== w) c.width = w;
@@ -93,7 +99,7 @@ export function draw(c: HTMLCanvasElement, p: Project, t: number, v?: HTMLVideoE
   const phase = Math.max(0, Math.min(0.999999, t / (p.end - p.start))),
     i = Math.floor(phase * 3),
     u = phase * 3 - i;
-  if (!v && motion(g, p, w, h, i, u)) return;
+  if (!v && !still && motion(g, p, w, h, i, u)) return;
   const small = Math.min(w, h);
   const bg = g.createLinearGradient(0, 0, w, h);
   bg.addColorStop(0, '#193050');
@@ -102,7 +108,16 @@ export function draw(c: HTMLCanvasElement, p: Project, t: number, v?: HTMLVideoE
   g.fillRect(0, 0, w, h);
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  if (v && v.readyState >= 2) {
+  if (still) {
+    const k = (p.fit === 'Fill' ? Math.max : Math.min)(w / still.width, h / still.height);
+    g.drawImage(
+      still,
+      (w - still.width * k) / 2,
+      (h - still.height * k) / 2,
+      still.width * k,
+      still.height * k,
+    );
+  } else if (v && v.readyState >= 2) {
     const scale = (p.fit === 'Fill' ? Math.max : Math.min)(w / v.videoWidth, h / v.videoHeight);
     const a = v.videoWidth * scale,
       b = v.videoHeight * scale;
