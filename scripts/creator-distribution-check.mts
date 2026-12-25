@@ -22,12 +22,19 @@ let otp = '',
   owner = false,
   attempts = 0,
   rate = false;
-const token = 'test-' + testId;
+let windowId = '1';
+const second = randomUUID() + '@example.com';
+let token = 'test-' + testId,
+  scope = 'account:read assets:write posts:write',
+  revoked = false,
+  uploadLimit = false;
 const mock: typeof fetch = async (target, init) => {
   const endpoint = String(target);
+  if (revoked) return new Response('', { status: 401 });
+  if (uploadLimit && endpoint.includes('uploads.buffer')) return new Response('', { status: 429 });
   if (rate) return new Response('', { status: 429 });
   if (endpoint === 'https://auth.buffer.com/token')
-    return Response.json({ access_token: token, expires_in: 3600 });
+    return Response.json({ access_token: token, scope, expires_in: 3600 });
   assert.equal((init?.headers as Record<string, string>).Authorization, 'Bearer ' + token);
   if (endpoint === 'https://uploads.buffer.com/uploads')
     return Response.json({
@@ -75,7 +82,7 @@ const handler = creatorService(
   async (_, code) => {
     otp = code;
   },
-  (r, a, s, limit) => deliver(r, a, s, (id, n, t) => limit(testId + id, n, t)),
+  (r, a, s, limit) => deliver(r, a, s, (id, n, t) => limit(testId + windowId + id, n, t)),
 );
 const call = async (path: string, body?: string | Buffer, headers: Record<string, string> = {}) => {
   const r = await handler(
@@ -124,6 +131,9 @@ try {
   owner = true;
   assert.equal(await end((await begin()) + '&code=example'), '/create?buffer=denied');
   owner = false;
+  scope = 'account:read';
+  assert.equal(await end((await begin()) + '&code=example'), '/create?buffer=scope');
+  scope += ' assets:write posts:write';
   const p = (await begin()) + '&code=example';
   assert.equal(await end(p), '/create?buffer=connected');
   assert.equal(await end(p), '/create?buffer=denied');
@@ -171,9 +181,48 @@ try {
   assert.equal((await draft(batch)).status, 409);
   assert.equal(attempts, 4);
   rate = true;
-  assert.equal((await draft(['facebook'])).status, 503);
-  assert.equal(attempts, 4);
+  assert.equal((await draft(['facebook'])).status, 429);
+  rate = false;
+  const first = { cookie, actor, token };
+  windowId = '2';
+  cookie = '';
+  actor = '';
+  token = 'other-' + randomUUID();
+  await auth({ op: 'code', email: second });
+  await auth({ op: 'verify', email: second, otp });
+  actor = (await (await call('')).json()).actor;
+  assert(actor && actor !== first.actor);
+  assert.equal(await end((await begin()) + '&code=example'), '/create?buffer=connected');
+  assert.deepEqual((await (await social('status')).json()).history, []);
+  assert.equal((await draft(['facebook'])).status, 409);
+  const other = randomUUID();
+  await db.query(
+    'insert into creator_project(id,owner_id,data) select $1,$2,data from creator_project where id=$3',
+    [other, actor, project],
+  );
+  assert.equal((await draft(['unknown'], other)).status, 409);
+  uploadLimit = true;
+  assert.equal((await draft(['facebook'], other)).status, 429);
+  assert.match((await (await social('status')).json()).history[0].result, /safe to retry/);
+  uploadLimit = false;
+  assert.equal((await draft(['facebook'], other)).status, 200);
+  assert.equal(attempts, 5);
+  assert.equal((await draft(['youtube'], other)).status, 429);
+  windowId = '3';
+  revoked = true;
+  assert.equal((await draft(['youtube'], other)).status, 401);
+  revoked = false;
+  assert.equal((await (await social('status')).json()).connected, false);
+  assert.equal(await end((await begin()) + '&code=test'), '/create?buffer=connected');
+  await db.query("update creator_link set expires=now()-interval '1 minute' where owner_id=$1", [
+    actor,
+  ]);
+  assert.equal((await draft(['facebook'], other)).status, 401);
+  await auth({ op: 'delete', actor });
+  ({ cookie, actor, token } = first);
+  assert.equal(attempts, 5);
   await social('disconnect');
+  assert.equal((await (await social('status')).json()).history.length, 4);
   assert.equal((await (await social('status')).json()).connected, false);
   await auth({ op: 'delete', actor });
   assert.equal(
@@ -181,9 +230,9 @@ try {
     0,
   );
   console.log(
-    'PASS anonymous, mismatched actor, denial, owner exclusion, PKCE, replay, sealed token, four mock drafts, inaccessible project, uncertain delivery, duplicate prevention, rate limit, disconnect, deletion',
+    'PASS two isolated creators, revoked, expired, reduced scope, 429 safe retry, disconnected history, anonymous, mismatched actor, denial, owner exclusion, PKCE, replay, sealed token, four mock drafts, inaccessible project, uncertain delivery, duplicate prevention, rate limit, disconnect, deletion',
   );
 } finally {
-  await db.query('delete from creator_user where email=$1', [email]);
+  await db.query('delete from creator_user where email in ($1,$2)', [email, second]);
   await db.end();
 }

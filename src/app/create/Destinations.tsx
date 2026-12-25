@@ -32,6 +32,15 @@ export default function Destinations({
     [ok, agree] = useState(false),
     [ai, flag] = useState(false),
     [preview, show] = useState('');
+  useEffect(() => {
+    const outcome = new URLSearchParams(window.location.search).get('buffer');
+    if (outcome)
+      say(
+        outcome === 'connected'
+          ? 'Return to the original tab and refresh destinations to verify the connection.'
+          : 'Connection incomplete. Check Buffer permissions or use the download pack.',
+      );
+  }, []);
   const running = useRef(false);
   const channels = info?.channels?.filter((c) => selected.includes(c.id)) || [];
   const same =
@@ -100,7 +109,13 @@ export default function Destinations({
         signal: AbortSignal.timeout(55000),
       });
       if (!res.ok) {
-        if (res.status === 401 || res.status === 403) update(null);
+        if (res.status === 401 || res.status === 403) {
+          update(null);
+          say(
+            'Session or grant unavailable. Sign in and reconnect, then check draft history first.',
+          );
+          return;
+        }
         if (res.status === 409) {
           say(
             'Already attempted, changed project or changed destination. Check Buffer before taking further action.',
@@ -108,7 +123,15 @@ export default function Destinations({
           return;
         }
         if (res.status === 429) {
-          say('Beta limit reached. Check your drafts in Buffer.');
+          say(
+            'Limit reached. Wait and refresh receipts. Retry only destinations marked safe or never attempted.',
+          );
+          return;
+        }
+        if (op === 'draft') {
+          say(
+            'Transfer interrupted. Refresh receipts. Check any unconfirmed drafts in Buffer before proceeding.',
+          );
           return;
         }
         throw Error();
@@ -132,7 +155,7 @@ export default function Destinations({
         agree(false);
         return;
       }
-      update(data);
+      update(op === 'disconnect' ? { ...data, channels: [], history: info?.history || [] } : data);
       pick([]);
       setUrl('');
       agree(false);
@@ -148,6 +171,10 @@ export default function Destinations({
         'Could not confirm the request. Check Buffer before trying again. Your download is unaffected.',
       );
     } finally {
+      if (op === 'draft') {
+        agree(false);
+        pick([]);
+      }
       running.current = false;
       work(false);
     }
@@ -164,6 +191,10 @@ export default function Destinations({
         Connect your own Buffer account with one organisation. We ask for access to account, post
         and media data. Access is encrypted, tied to this sign-in and expires within an hour. No
         background posting. Never connect the MPDEE owner account.
+      </p>
+      <p>
+        Draft transfer is experimental. Check receipts in Buffer. Manage individual channel access
+        in Buffer, then reconnect here. Automatic posting and scheduling are off.
       </p>
       <fieldset disabled={busy}>
         <button onClick={() => run('status')}>Refresh destinations</button>
@@ -184,6 +215,12 @@ export default function Destinations({
               Connected until {new Date(info.expires).toLocaleTimeString('en-GB')}. Only active
               channels are shown.
             </p>
+            {!info.channels.length && (
+              <p>
+                No eligible active channels. Check paused, locked or disconnected channels in
+                Buffer, or use the download pack.
+              </p>
+            )}
             {!project || !same ? (
               <p>Save the current edit online before preparing drafts.</p>
             ) : (
@@ -277,15 +314,24 @@ export default function Destinations({
                 </button>
               </>
             )}
-            {info.history.map((h, i) => (
-              <p key={i}>
-                {info.channels.find((c) => c.id === h.channel)?.name || 'Previous channel'} ·{' '}
-                {h.result} · {h.receipt || new Date(h.created).toLocaleString('en-GB')}
-              </p>
-            ))}
           </>
         )}
       </fieldset>
+      {info?.history?.length ? (
+        <section aria-label="Transfer history">
+          <h3>Recent draft attempts</h3>
+          <p>
+            Up to 40 attempts. Never retry a reserved or unconfirmed item. Check Buffer directly. A
+            saved draft is not a scheduled post.
+          </p>
+          {info.history.map((h, i) => (
+            <p key={i} style={{ overflowWrap: 'anywhere' }}>
+              {info.channels.find((c) => c.id === h.channel)?.name || 'Channel ' + h.channel} ·{' '}
+              {new Date(h.created).toLocaleString('en-GB')} · {h.result} {h.receipt || ''}
+            </p>
+          ))}
+        </section>
+      ) : null}
       <p aria-live="polite">{message}</p>
       <p>
         Review disclosures, privacy and audience settings inside Buffer before publication. Removing

@@ -73,9 +73,14 @@ export function distribution(db: Pool, secret: string, request: typeof fetch = f
       aad = JSON.stringify(ids);
     const disconnect = () =>
       db.query('delete from creator_link where owner_id=$1 and session_id=$2', ids);
+    const outstanding = new Map<string, string>();
+    let providerStatus = 0,
+      activeSeal = '';
     async function call(target: string, init: RequestInit) {
-      if (!(await allow('social-total', 60, 86400)) || !(await allow('social-burst', 15, 900)))
+      if (!(await allow('social-total', 60, 86400)) || !(await allow('social-burst', 15, 900))) {
+        providerStatus = 429;
         throw Error('capacity');
+      }
       const result = await request(target, {
         ...init,
         method: 'POST',
@@ -83,7 +88,12 @@ export function distribution(db: Pool, secret: string, request: typeof fetch = f
         cache: 'no-store',
         signal: AbortSignal.timeout(14000),
       });
-      if (result.status === 401) await disconnect();
+      if (!result.ok) providerStatus = result.status;
+      if (result.status === 401 || result.status === 403)
+        await db.query(
+          'delete from creator_link where owner_id=$1 and session_id=$2 and sealed=$3',
+          [...ids, activeSeal],
+        );
       if (!result.ok) throw Error('provider');
       return result.json();
     }
@@ -151,6 +161,14 @@ export function distribution(db: Pool, secret: string, request: typeof fetch = f
             code_verifier: verifier,
           }),
         });
+        if (
+          result.scope !== undefined &&
+          (typeof result.scope !== 'string' ||
+            !authScope.split(' ').every((s) => result.scope.split(/\s+/).includes(s)))
+        )
+          return exit('scope');
+        if (result.token_type && String(result.token_type).toLowerCase() !== 'bearer')
+          return exit('scope');
         const token = z.string().min(10).parse(result.access_token);
         const seconds = Math.min(3600, z.number().int().positive().parse(result.expires_in));
         const account = await channels(token);
@@ -195,20 +213,23 @@ export function distribution(db: Pool, secret: string, request: typeof fetch = f
           ids,
         )
       ).rows[0];
-      if (!link) return reply({ connected: false }, op === 'status' ? 200 : 401);
-      const account = read(link.sealed, aad);
       if (op === 'status') {
         const recent = await db.query(
-          'select channel,result,receipt,created from creator_delivery where owner_id=$1 order by created desc limit 10',
+          'select channel,result,receipt,created from creator_delivery where owner_id=$1 order by created desc limit 40',
           [actor],
         );
+        if (!link) return reply({ connected: false, channels: [], history: recent.rows });
+        const info = read(link.sealed, aad);
         return reply({
           connected: true,
-          channels: account.channels,
           expires: link.expires,
+          channels: info.channels,
           history: recent.rows,
         });
       }
+      if (!link) return reply({ connected: false }, 401);
+      activeSeal = link.sealed;
+      const account = read(link.sealed, aad);
       if (op !== 'draft' || r.headers.get('content-type') !== 'video/mp4') return reply({}, 400);
       const size = Number(r.headers.get('content-length'));
       if (!Number.isInteger(size) || size < 100 || size > 3670016) return reply({}, 413);
@@ -247,10 +268,13 @@ export function distribution(db: Pool, secret: string, request: typeof fetch = f
       const reserved: string[] = [];
       for (const c of targets) {
         const added = await db.query(
-          "insert into creator_delivery(owner_id,channel,digest,result) values($1,$2,$3,'Reserved � draft not sent') on conflict do nothing returning channel",
+          "insert into creator_delivery(owner_id,channel,digest,result) values($1,$2,$3,'Reserved') on conflict(owner_id,channel,digest) do update set result='Reserved',created=now() where creator_delivery.result='Not sent - safe to retry' returning channel",
           [actor, c.id, p.digest],
         );
-        if (added.rowCount) reserved.push(c.id);
+        if (added.rowCount) {
+          reserved.push(c.id);
+          outstanding.set(c.id, p.digest);
+        }
       }
       if (!reserved.length) return reply({}, 409);
       if (
@@ -318,6 +342,7 @@ export function distribution(db: Pool, secret: string, request: typeof fetch = f
           "update creator_delivery set result='Unconfirmed � check Buffer' where owner_id=$1 and channel=$2 and digest=$3",
           [actor, c.id, p.digest],
         );
+        outstanding.delete(c.id);
         const result = await graphql(
           account.token,
           'mutation Draft($input:CreatePostInput!){createPost(input:$input){... on PostActionSuccess{post{id status}} ... on MutationError{message}}}',
@@ -333,9 +358,20 @@ export function distribution(db: Pool, secret: string, request: typeof fetch = f
       }
       return reply({ accepted, total: p.targets.length });
     } catch {
+      if (!callback && (providerStatus === 401 || providerStatus === 403))
+        return reply({ reason: 'Reconnect' }, 401);
+      if (!callback && providerStatus === 429)
+        return reply({ reason: 'Wait before retrying' }, 429);
       return callback
         ? exit('denied')
         : reply({ reason: 'Check Buffer before another attempt' }, 503);
+    } finally {
+      for (const [channelId, digest] of outstanding) {
+        await db.query(
+          "update creator_delivery set result='Not sent - safe to retry' where owner_id=$1 and channel=$2 and digest=$3 and result='Reserved'",
+          [actor, channelId, digest],
+        );
+      }
     }
   };
 }

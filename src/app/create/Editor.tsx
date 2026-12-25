@@ -1,4 +1,5 @@
 'use client';
+import Planner from './Planner';
 import Cloud from './Cloud';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
@@ -19,6 +20,7 @@ type Vault = Awaited<ReturnType<typeof unlock>>;
 export default function Editor() {
   const [compact, compress] = useState(false);
   const [shareClip, share] = useState<File | null>(null);
+  const [rendered, keep] = useState<{ key: string; file: File } | null>(null);
   const [online, setOnline] = useState(false);
   const [p, set] = useState(initial),
     [vault, store] = useState<Vault | null>(null),
@@ -37,6 +39,24 @@ export default function Editor() {
     saving = useRef(false),
     generation = useRef(0);
   const patch = (changes: Partial<Project>) => set((old) => ({ ...old, ...changes }));
+  const renderKey = JSON.stringify([
+    p.title,
+    p.idea,
+    p.kind,
+    p.colour,
+    p.style,
+    p.words,
+    p.ratio,
+    p.fit,
+    p.start,
+    p.end,
+    p.source,
+    compact,
+  ]);
+  useEffect(() => {
+    share(null);
+    keep(null);
+  }, [renderKey, rights]);
   const length = p.end - p.start;
   const valid =
     Number.isFinite(length) &&
@@ -47,6 +67,7 @@ export default function Editor() {
   const error = (e: unknown) => say(e instanceof Error ? e.message : 'Please retry.');
   function clear() {
     share(null);
+    keep(null);
     generation.current++;
     const v = player.current;
     if (v) {
@@ -281,6 +302,7 @@ export default function Editor() {
         const file = new File([blob], 'studio-' + p.network + '.' + ext, {
           type: ext === 'mp4' ? 'video/mp4' : 'video/webm',
         });
+        keep({ key: renderKey, file });
         if (navigator.canShare?.({ files: [file] })) share(file);
         patch({
           history: [
@@ -680,6 +702,7 @@ export default function Editor() {
             of the source clip. Motion templates are silent. Your browser chooses MP4 or WebM.
             Review your download before sharing.
           </p>
+          <Planner p={p} clip={rights && rendered?.key === renderKey ? rendered.file : null} />
           {p.history.map((s, i) => (
             <p key={i}>{s}</p>
           ))}
