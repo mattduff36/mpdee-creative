@@ -3,6 +3,8 @@ import {useEffect,useRef,useState} from 'react';
 import {playStory} from './play';
 import {review,subtitles,themes,type Beat,type Theme} from './timeline';
 
+const stock=process.env.NEXT_PUBLIC_FILM_STOCK;
+const provider=stock==='pixabay'||stock==='pexels'?stock:'commons';
 export default function FirstFilm(){
  const [local,enable]=useState(false),[brief,set]=useState(''),[ok,consent]=useState(false);
  const [running,setRunning]=useState(false);
@@ -17,7 +19,7 @@ export default function FirstFilm(){
   const video=document.createElement('video');video.muted=true;video.playsInline=true;
   try{
    setRunning(true);say('Writing the script and searching for reusable footage…');
-   const r=await fetch('http://127.0.0.1:39793/film',{method:'POST',signal:job.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({brief,provider:process.env.NEXT_PUBLIC_FILM_STOCK==='pexels'?'pexels':'commons'})});
+   const r=await fetch('http://127.0.0.1:39793/film',{method:'POST',signal:job.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({brief,provider:provider})});
    if(!r.ok)throw Error('The private preview service is unavailable.');
    const data=await r.json() as {error?:string;rows:Beat[];title:string;theme:Theme;source:string;video:string;voice:string;duration:number};
    if(data.error)throw Error(data.error);
@@ -43,7 +45,7 @@ export default function FirstFilm(){
  <h2>Make a first cut from an idea</h2>
  <p>Private test with sample briefs only. One attempt. Keep this tab open. If a suitable silent clip cannot be found, the film will stop.</p>
  <label>Your brief<textarea maxLength={400} value={brief} disabled={!!status} onChange={e=>set(e.target.value)}/></label>
- <label><input type="checkbox" checked={ok} disabled={!!status} onChange={e=>consent(e.target.checked)}/> Send this sample to OpenAI for writing and AI narration, and search {process.env.NEXT_PUBLIC_FILM_STOCK==='pexels'?'Pexels':'Wikimedia Commons'} using topic keywords. This test saves results locally for review.</label>
+ <label><input type="checkbox" checked={ok} disabled={!!status} onChange={e=>consent(e.target.checked)}/> Send this sample to OpenAI for writing and AI narration, and search {({pexels:'Pexels',pixabay:'Pixabay',commons:'Wikimedia Commons'})[provider]} using topic keywords. This test saves results locally for review.</label>
  <button disabled={!ok||!brief.trim()||!!status} onClick={create}>Make my first cut</button>
  <p role="status">{status}</p>
  {running&&<button onClick={()=>controller.current?.abort()}>Stop preview</button>}
