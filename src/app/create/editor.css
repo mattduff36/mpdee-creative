@@ -181,3 +181,9 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+.maker .briefForm {border:1px solid #b3bfd8;border-radius:18px;padding:16px;display:grid;gap:12px;min-width:0}
+.maker .briefForm legend{font-weight:750;padding:0 6px}
+.motionChoices {display:flex;flex-wrap:wrap;gap:6px}
+.maker .motionChoices button {width:auto;flex:1 1 auto}
+.maker .motionChoices button[aria-pressed=true]{background:#263ea5;color:white;box-shadow:inset 0 0 0 2px #182d7f}

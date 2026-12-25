@@ -12,7 +12,7 @@ const project = z
     idea: z.string().max(44),
     kind: z.enum(['Tutorial', 'Before and after', 'Announcement']),
     colour: z.string().regex(/^#[0-9a-f]{6}$/i),
-    style: z.enum(['Sunset', 'Orbit', 'Pulse']),
+    style: z.enum(['Sunset', 'Orbit', 'Pulse', 'Explainer', 'Showcase', 'Dispatch']),
     words: z.array(text).length(3),
     ratio: z.enum(['Vertical', 'Square', 'Landscape']),
     fit: z.enum(['Fit', 'Fill']),

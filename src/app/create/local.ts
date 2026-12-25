@@ -1,3 +1,4 @@
+import { motion } from './motion';
 export const formats = {
   Vertical: [720, 1280],
   Square: [720, 720],
@@ -87,6 +88,7 @@ export function draw(c: HTMLCanvasElement, p: Project, t: number, v?: HTMLVideoE
   const phase = Math.max(0, Math.min(0.999999, t / (p.end - p.start))),
     i = Math.floor(phase * 3),
     u = phase * 3 - i;
+  if (!v && motion(g, p, w, h, i, u)) return;
   const small = Math.min(w, h);
   const bg = g.createLinearGradient(0, 0, w, h);
   bg.addColorStop(0, '#193050');

@@ -1,5 +1,7 @@
 'use client';
 import Planner from './Planner';
+import Brief from './Brief';
+import { modes } from './motion';
 import Cloud from './Cloud';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
@@ -18,6 +20,8 @@ import {
 } from './local';
 type Vault = Awaited<ReturnType<typeof unlock>>;
 export default function Editor() {
+  const [voice, attach] = useState<File | null>(null);
+  const [briefKey, resetBrief] = useState(0);
   const [compact, compress] = useState(false);
   const [shareClip, share] = useState<File | null>(null);
   const [rendered, keep] = useState<{ key: string; file: File } | null>(null);
@@ -56,7 +60,7 @@ export default function Editor() {
   useEffect(() => {
     share(null);
     keep(null);
-  }, [renderKey, rights]);
+  }, [renderKey, rights, voice]);
   const length = p.end - p.start;
   const valid =
     Number.isFinite(length) &&
@@ -68,6 +72,8 @@ export default function Editor() {
   function clear() {
     share(null);
     keep(null);
+    resetBrief((k) => k + 1);
+    attach(null);
     generation.current++;
     const v = player.current;
     if (v) {
@@ -201,12 +207,28 @@ export default function Editor() {
     const v = player.current!,
       c = canvas.current!,
       stream = new MediaStream();
+    let context: AudioContext | undefined, track: AudioBufferSourceNode | undefined;
     let recorder: MediaRecorder | undefined, source: MediaStream | undefined;
     const stop = () => {
       if (document.hidden) ac.abort();
     };
     document.addEventListener('visibilitychange', stop);
     try {
+      if (voice && !p.source && rights) {
+        context = new AudioContext();
+        await context.resume();
+        const audio = await context.decodeAudioData(await voice.arrayBuffer());
+        if (audio.duration > 60 || audio.numberOfChannels > 2)
+          throw Error('Choose up to 60 seconds of mono or stereo audio.');
+        if (ac.signal.aborted) throw Error('Cancelled.');
+        track = context.createBufferSource();
+        track.buffer = audio;
+        if (record) {
+          const out = context.createMediaStreamDestination();
+          track.connect(out);
+          stream.addTrack(out.stream.getAudioTracks()[0]);
+        } else track.connect(context.destination);
+      }
       const chunks: Blob[] = [];
       const format =
         record && typeof MediaRecorder !== 'undefined'
@@ -264,6 +286,7 @@ export default function Editor() {
       }
       if (p.source && !record) await v.play();
       if (ac.signal.aborted) throw Error('Stopped. No video downloaded.');
+      track?.start();
       const start = performance.now();
       await new Promise<void>((ok, fail) => {
         const timer = setTimeout(
@@ -318,6 +341,8 @@ export default function Editor() {
       error(e);
     } finally {
       v.pause();
+      track?.disconnect();
+      void context?.close();
       if (recorder?.state === 'recording') recorder.stop();
       [...stream.getTracks(), ...(source?.getTracks() || [])].forEach((t) => t.stop());
       document.removeEventListener('visibilitychange', stop);
@@ -506,6 +531,10 @@ export default function Editor() {
               checked={rights}
               onChange={(e) => {
                 confirmRights(e.target.checked);
+                if (!e.target.checked) {
+                  attach(null);
+                  if (!loading) generation.current++;
+                }
                 if (!e.target.checked && p.source) {
                   clear();
                   patch({ source: false });
@@ -550,6 +579,66 @@ export default function Editor() {
               onChange={(e) => patch({ idea: e.target.value })}
             />
           </label>
+          {!p.source && (
+            <Brief
+              key={briefKey}
+              p={p}
+              apply={(v) => {
+                patch(v);
+                seek(0);
+                say('Scenes updated. Preview and check each caption.');
+              }}
+            />
+          )}
+          {!p.source && (
+            <>
+              <label>
+                Optional voice recording (WAV)
+                <input
+                  type="file"
+                  accept=".wav,audio/wav"
+                  disabled={!rights || loading}
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0],
+                      token = ++generation.current;
+                    e.target.value = '';
+                    attach(null);
+                    if (!f) return;
+                    try {
+                      const b = await f.slice(0, 44).arrayBuffer(),
+                        v = new DataView(b);
+                      if (
+                        !/\.wav$/i.test(f.name) ||
+                        !['audio/wav', 'audio/x-wav', 'audio/wave'].includes(f.type) ||
+                        f.size > 12 * 1048576 ||
+                        b.byteLength < 44 ||
+                        v.getUint32(0) !== 0x52494646 ||
+                        v.getUint32(8) !== 0x57415645 ||
+                        v.getUint32(12) !== 0x666d7420 ||
+                        v.getUint16(20, true) !== 1 ||
+                        ![1, 2].includes(v.getUint16(22, true)) ||
+                        v.getUint16(34, true) !== 16 ||
+                        v.getUint32(24, true) > 48000 ||
+                        v.getUint32(24, true) < 8000
+                      )
+                        throw Error('Choose a 16-bit PCM WAV up to 12 MiB.');
+                      if (token === generation.current) {
+                        attach(f);
+                        say('Recording selected. Preview to verify the sound.');
+                      }
+                    } catch (e) {
+                      error(e);
+                    }
+                  }}
+                />
+              </label>
+              <p>
+                16-bit PCM WAV, up to 12 MiB and 60 seconds. Audio starts at the first scene and
+                ends with the video or recording. Reselect it after reopening a project.
+              </p>
+              {voice && <button onClick={() => attach(null)}>Remove recording</button>}
+            </>
+          )}
           <label>
             Story structure
             <select value={p.kind} onChange={(e) => patch({ kind: e.target.value })}>
@@ -600,6 +689,9 @@ export default function Editor() {
                   <option>Sunset</option>
                   <option>Orbit</option>
                   <option>Pulse</option>
+                  {modes.map((m) => (
+                    <option key={m}>{m}</option>
+                  ))}
                 </select>
               </label>
             )}
@@ -699,8 +791,8 @@ export default function Editor() {
           </button>
           <p>
             Video export runs in real time. Trim points are approximate. Keep private material out
-            of the source clip. Motion templates are silent. Your browser chooses MP4 or WebM.
-            Review your download before sharing.
+            of the source clip. Motion templates are silent unless you attach a recording. Your
+            browser chooses MP4 or WebM. Review your download before sharing.
           </p>
           <Planner p={p} clip={rights && rendered?.key === renderKey ? rendered.file : null} />
           {p.history.map((s, i) => (
