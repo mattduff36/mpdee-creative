@@ -1,0 +1,102 @@
+import type { Network, Project } from './local';
+
+export type CreatorBrief = {
+  topic: string;
+  audience: string;
+  objective: 'teach' | 'document' | 'invite';
+  time: 'short' | 'medium' | 'long';
+  production: 'text' | 'voice' | 'footage';
+  detail: string;
+};
+
+export type Direction = {
+  name: string;
+  rationale: string;
+  ideas: [string, string, string];
+  hook: string;
+  scene: string;
+};
+
+const clean = (value: string, limit: number) => value.replace(/\s+/g, ' ').trim().slice(0, limit).replace(/[\uD800-\uDBFF]$/, '');
+
+export function makeGuidance(brief: CreatorBrief) {
+  const topic = clean(brief.topic, 64);
+  if (!topic) return null;
+  const audience = clean(brief.audience, 80) || 'curious newcomers';
+  const detail = clean(brief.detail, 64);
+  const history = /\b(derwent|history|historic|heritage|hidden britain|local past)\b/i.test(topic);
+  const cars = /\b(car|cars|automotive|motoring|vehicle|vehicles)\b/i.test(topic);
+  const cafes = /\b(cafe|cafes|café|cafés|coffee|espresso|latte)(?!\w)/i.test(topic);
+  const directions: [Direction, Direction, Direction] = history
+    ? [
+        { name: 'Hidden places', rationale: 'Start with one visible clue, then explain its context using a checked source.', ideas: ['A street detail with a story', 'A building before and now', 'A forgotten route on a map'], hook: "What clues survive from the past?", scene: 'Add a checked detail about the place.' },
+        { name: 'Everyday lives', rationale: 'Make the past approachable through one person or daily routine you can document.', ideas: ['A working day from a record', 'A household object and its use', 'A local photograph examined'], hook: 'What was daily life like here?', scene: 'Add a detail from a reliable source.' },
+        { name: 'Past and present', rationale: 'Compare evidence across time without assuming what has changed.', ideas: ['Compare two dated views', 'Trace a local name', 'Then and now: one landmark'], hook: 'What changed in this view?', scene: 'Describe what your sources show.' },
+      ]
+    : cars
+      ? [
+          { name: 'One detail', rationale: 'A close-up makes one feature easy to show and discuss.', ideas: ['A dashboard control explained', 'A design detail up close', 'One owner-approved maintenance check'], hook: 'Have you noticed this car detail?', scene: 'Describe the feature you can show.' },
+          { name: 'The driving story', rationale: 'A personal perspective gives each episode a clear point of view.', ideas: ['Why this car caught your eye', 'A memorable journey', 'A walkaround of one car'], hook: 'What makes this car interesting to you?', scene: 'Share your own observation.' },
+          { name: 'Compare thoughtfully', rationale: 'Compare visible details rather than making unsupported performance claims.', ideas: ['Compare two interiors', 'Old and new design details', 'Two ways to organise a boot'], hook: 'Which detail would you choose?', scene: 'Describe a difference you can verify.' },
+        ]
+      : cafes
+        ? [
+            { name: 'Behind the cup', rationale: 'Show one observable step and make the process approachable.', ideas: ['A drink being prepared', 'A tool behind the counter', 'A detail in the serving ritual'], hook: 'What goes into this cup?', scene: 'Describe the step you can show.' },
+            { name: 'A place and its people', rationale: 'A personal view can introduce a space without assuming its reputation.', ideas: ['A favourite corner', 'A conversation with permission', 'A quiet moment at the counter'], hook: 'What makes this cafe memorable to you?', scene: 'Share your own observation.' },
+            { name: 'Notice the details', rationale: 'Use a simple comparison to give viewers something specific to look for.', ideas: ['Two ways to serve coffee', 'A menu detail to explore', 'Compare two cups or tools'], hook: 'Which cafe detail catches your eye?', scene: 'Describe what you can verify.' },
+          ]
+        : [
+            { name: 'One useful detail', rationale: 'Keep each video focused on one concrete thing a newcomer can understand.', ideas: [`A beginner question about ${topic}`, `One detail in ${topic}`, `A common step in ${topic}`], hook: `Where should you start with ${topic}?`, scene: 'Add one useful detail you can verify.' },
+            { name: 'A personal perspective', rationale: 'Use your own experience to make the subject specific without making general claims.', ideas: [`Why ${topic} interests you`, `A moment involving ${topic}`, `Something you noticed about ${topic}`], hook: `What drew you to ${topic}?`, scene: 'Share your own observation.' },
+            { name: 'Compare and explore', rationale: 'A side-by-side question creates a clear structure for an episode.', ideas: [`Two approaches to ${topic}`, `A before and after of ${topic}`, `One choice to explore in ${topic}`], hook: `How would you approach ${topic}?`, scene: 'Describe a difference you can show.' },
+          ];
+  const recommended = brief.objective === 'document' ? 1 : brief.objective === 'invite' ? 2 : 0;
+  const format = brief.production === 'footage'
+    ? 'Vertical, three short scenes with your own footage'
+    : brief.production === 'voice'
+      ? 'Vertical, three text scenes with your own optional WAV recording'
+      : 'Vertical, three silent text scenes';
+  const plan = brief.time === 'short'
+    ? 'One video a week: choose and check one detail, make three scenes, then review before posting.'
+    : brief.time === 'medium'
+      ? 'One video a week: research one idea, collect your material, edit three scenes, then review and post.'
+      : 'Two videos a week: check two ideas, batch your material, edit each in three scenes, then review before posting.';
+  return { topic, audience, detail, directions, recommended, format, plan };
+}
+
+export function guidedProject(brief: CreatorBrief, selected: number, hookEdit: string): Partial<Project> | null {
+  const guidance = makeGuidance(brief);
+  if (!guidance || !Number.isInteger(selected) || selected < 0 || selected >= guidance.directions.length) return null;
+  const direction = guidance.directions[selected];
+  const hook = clean(hookEdit, 64) || clean(direction.hook, 64);
+  // Keep editorial instructions out of all renderable fields and post text.
+  const theme = guidance.directions[0].name;
+  const ideas = theme === 'Hidden places'
+    ? ['Compare a landmark with an older map.', 'Look for an old trade in a street name.', 'Find a feature that survived a change of use.']
+    : theme === 'One detail'
+    ? ['Compare the mileage on successive MOT tests.', 'Look for a detail that dates the design.', 'Compare the same feature on both cars.']
+    : theme === 'Behind the cup'
+    ? ['Watch where the first drop lands.', 'Listen for the change as the milk warms.', 'Compare the swirl before and after pouring.']
+    : ['Start with one small, repeatable step.', 'Think back to the first thing you noticed.', 'Try two approaches and compare the results.'];
+  const middle = guidance.detail || ideas[selected];
+  const close = theme === 'Hidden places' ? 'Which local clue would you trace next?'
+    : theme === 'One detail' ? 'What would you check before travelling?'
+    : theme === 'Behind the cup' ? 'How do you like yours?'
+    : ['What would you try first?', 'What did you notice?', 'Which would you choose?'][selected];
+  const context = guidance.topic + ' · ' + direction.name;
+  const notes: Record<Network, string> = {
+    YouTube: [context, hook, middle, close].join('\n'),
+    Instagram: [hook, middle, close, context].join('\n\n'),
+    Facebook: [context, hook, middle + ' ' + close].join('\n\n'),
+    TikTok: [hook, context, middle, close].join('\n'),
+  };
+  return {
+    title: guidance.topic,
+    idea: guidance.topic.slice(0, 44),
+    kind: 'Tutorial',
+    style: 'Explainer',
+    ratio: 'Vertical',
+    words: [hook, middle, close],
+    notes,
+  };
+}

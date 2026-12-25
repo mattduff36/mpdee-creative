@@ -1,5 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  outputFileTracingRoot: __dirname,
   trailingSlash: false,
   async headers() {
     return ["/api/creator/:path*", "/create/:path*", "/studio/:path*", "/api/studio/:path*", "/api/auth/:path*"].map(

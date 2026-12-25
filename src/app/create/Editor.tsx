@@ -2,6 +2,7 @@
 import Examples from './Examples';
 import { topics } from './topics';
 import { sample, Starter } from './Starter';
+import GuidedCreator from './GuidedCreator';
 import { frames } from './frames';
 import dynamic from 'next/dynamic';
 import { branded } from './brand';
@@ -29,6 +30,7 @@ import {
   Network,
 } from './local';
 type Vault = Awaited<ReturnType<typeof unlock>>;
+type GuidedSnapshot = Pick<Project, 'title' | 'idea' | 'kind' | 'style' | 'ratio' | 'words' | 'notes'>;
 export default function Editor({
   starter = false,
   business = false,
@@ -59,6 +61,7 @@ export default function Editor({
   const audioGraph = useRef<{ ctx: AudioContext; node: MediaElementAudioSourceNode } | null>(null);
   const [voice, attach] = useState<File | null>(null);
   const [briefKey, resetBrief] = useState(0);
+  const [guidedUndo, setGuidedUndo] = useState<GuidedSnapshot | null>(null);
   const [compact, compress] = useState(false);
   const [shareClip, share] = useState<File | null>(null);
   const [rendered, keep] = useState<{ key: string; file: File } | null>(null);
@@ -148,6 +151,7 @@ export default function Editor({
   function open(project: Project) {
     clear();
     set(project);
+    setGuidedUndo(null);
     confirmRights(false);
     say(
       project.source
@@ -672,6 +676,41 @@ export default function Editor({
             </details>
           )}
         </>
+      )}
+      {guided && (
+        <GuidedCreator
+          disabled={busy || loading || deviceBusy}
+          apply={(draft) => {
+            setGuidedUndo((previous) => previous ?? ({
+              title: p.title, idea: p.idea, kind: p.kind, style: p.style,
+              ratio: p.ratio, words: [...p.words], notes: { ...p.notes },
+            }));
+            patch(draft);
+            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => {
+              const preview = document.querySelector<HTMLElement>('#brandExport');
+              if (preview) {
+                preview.tabIndex = -1;
+                preview.focus({ preventScroll: true });
+                preview.scrollIntoView?.({ block: 'start' });
+              }
+            });
+            confirmRights(false);
+            seek(0);
+            say('Starting plan applied. Review the scenes and post text, then reconfirm your rights.');
+          }}
+        />
+      )}
+      {guidedUndo && (
+        <div className="guidedUndo" role="status">
+          <span>Starting plan applied. Your previous title, scenes, format and post notes can be restored.</span>
+          <button type="button" disabled={busy || loading || deviceBusy} onClick={() => {
+            patch(guidedUndo);
+            setGuidedUndo(null);
+            confirmRights(false);
+            seek(0);
+            say('Previous edits restored. Reconfirm your rights before export.');
+          }}>Undo starting plan</button>
+        </div>
       )}
       {guided && (
         <Examples
@@ -1218,7 +1257,7 @@ export default function Editor({
           </button>
           <p>
             Optional account · Save online and open the publication calendar to plan dates.
-            Connecting Buffer can send private drafts to supported accounts. Automatic publishing is
+            New accounts and Buffer transfers are on hold. Automatic publishing is
             unavailable.
           </p>
         </section>

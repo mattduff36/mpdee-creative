@@ -202,6 +202,25 @@
 .maker .calendar select,.maker .calendar input,.maker .calendar textarea{min-width:0;max-width:100%}
 
 .firstRun .firstIntro {margin:10px 0 24px}
+.maker .guidedCreator {background:#f1f6ff;border-color:#c6d6f4}
+.guidedCreator summary {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#183f99;font-size:20px}
+.guidedCreator summary small {font-size:14px;font-weight:600;color:#405776}
+.guidedCreator summary::after {content:'+';font-size:24px;line-height:1;margin-left:auto}
+.guidedCreator[open] > summary::after {content:'−'}
+.guidedCreator > fieldset > p {margin:12px 0}
+.guidedCreator label span {font-weight:450}
+.guidedOptions {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:0 16px}
+.guidedResults {border-top:1px solid #c6d6f4;margin-top:16px;padding-top:8px}
+.guidedSummary {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px}
+.guidedSummary p {background:white;border-radius:12px;padding:12px;margin:6px 0}
+.maker .guidedDirections {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px}
+.guidedDirections legend {font-weight:750;margin-bottom:8px}
+.maker .guidedDirection {display:flex;align-items:flex-start;gap:10px;border:1px solid #aabbd9;border-radius:12px;background:white;padding:12px;margin:0;cursor:pointer}
+.guidedDirection:has(input:checked) {border-color:#214fc2;box-shadow:inset 0 0 0 1px #214fc2}
+.maker .guidedDirection input {width:20px;min-width:20px;height:20px;min-height:0;margin:3px 0;accent-color:#214fc2}
+.guidedDirection span span {display:block;margin-top:6px;font-size:14px}
+.guidedDirection em {color:#214fc2;font-size:13px;font-style:normal}
+.guidedUndo {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:12px 0}
 .firstRun .firstCopy {padding:22px;background:#f4f7ff}
 .firstCopy legend {font-size:22px;font-weight:750;color:#183f99}
 .firstCopy label span {float:right;font-size:14px;color:#405776;font-variant-numeric:tabular-nums}
@@ -248,3 +267,11 @@
 .business input[type=range]{padding:0}
 .business .brandPosts label{margin:3px 0}
 @media(max-width:760px){.business .brandScenes,.business .brandPosts{grid-template-columns:1fr}.business .brandScenes canvas{max-height:350px}}
+
+.maker .briefOptions{background:white;margin:12px 0;padding:12px 14px;border:1px solid #c7d8ef;border-radius:12px}
+.maker .briefOptions>summary{font-size:16px;min-height:32px}
+.maker .briefOptions[open]>summary:after{content:'−'}
+.maker .sceneReview{margin:14px 0;background:white;padding:14px 16px;border-radius:14px;line-height:1.55;overflow-wrap:anywhere}
+.maker .sceneReview ol,.maker .briefOptions ul{padding-left:20px;margin:10px 0;list-style:decimal}
+.maker .sceneReview li+li{margin-top:6px}
+.maker #brandExport{scroll-margin-top:16px}

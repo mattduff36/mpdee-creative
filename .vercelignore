@@ -1,3 +1,5 @@
 .env*
 prisma/
 AGENTS.md
+
+.studio-local/

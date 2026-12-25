@@ -1,0 +1,117 @@
+import { useState } from 'react';
+import { guidedProject, makeGuidance, type CreatorBrief } from './guidedBrief';
+import type { Project } from './local';
+
+export default function GuidedCreator({ apply, disabled }: {
+  apply: (draft: Partial<Project>) => void;
+  disabled: boolean;
+}) {
+  const [brief, setBrief] = useState<CreatorBrief>({
+    topic: '', audience: '', objective: 'teach', time: 'short', production: 'text', detail: '',
+  });
+  const [show, setShow] = useState(false);
+  const [selection, select] = useState<number | null>(null);
+  const [hook, setHook] = useState('');
+  const guidance = makeGuidance(brief);
+  const active = selection ?? guidance?.recommended ?? 0;
+  function update(changes: Partial<CreatorBrief>) {
+    if (changes.topic !== undefined) { select(null); setHook(''); setShow(false); }
+    setBrief((old) => ({ ...old, ...changes }));
+  }
+  return (
+    <details className="guidedCreator" open>
+      <summary><span>Start with an idea</span><small>Get a simple plan · no sign-in</small></summary>
+      <fieldset disabled={disabled}>
+        <p>Enter a topic for a 12-second silent video. Choose a template, edit the words and export on this device.</p>
+        <label>
+          Your topic
+          <input value={brief.topic} maxLength={64} placeholder="e.g. Hidden Britain, cars or cafes"
+            onChange={(e) => update({ topic: e.target.value })} />
+        </label>
+        <details className="briefOptions"><summary>Audience, time and media options</summary>
+        <div className="guidedOptions">
+          <label>
+            Who is it for? <span>(you can change this)</span>
+            <input value={brief.audience} maxLength={80} placeholder="Curious newcomers"
+              onChange={(e) => update({ audience: e.target.value })} />
+          </label>
+          <label>
+            What do you want to do?
+            <select value={brief.objective} onChange={(e) => { update({ objective: e.target.value as CreatorBrief['objective'] }); select(null); }}>
+              <option value="teach">Teach something</option>
+              <option value="document">Share a perspective</option>
+              <option value="invite">Start a conversation</option>
+            </select>
+          </label>
+          <label>
+            Time available each week
+            <select value={brief.time} onChange={(e) => update({ time: e.target.value as CreatorBrief['time'] })}>
+              <option value="short">About 30 minutes</option>
+              <option value="medium">About 1–2 hours</option>
+              <option value="long">About 3 hours or more</option>
+            </select>
+          </label>
+          <label>
+            How would you like to make it?
+            <select value={brief.production} onChange={(e) => update({ production: e.target.value as CreatorBrief['production'] })}>
+              <option value="text">Text only, no voice</option>
+              <option value="voice">Use my own voice recording</option>
+              <option value="footage">Use my own footage</option>
+            </select>
+          </label>
+        </div>
+        </details>
+        <label>
+          A fact or offer detail you can verify <span>(optional)</span>
+          <input value={brief.detail} maxLength={64} placeholder="Your own checked detail"
+            onChange={(e) => update({ detail: e.target.value })} />
+        </label>
+        <button type="button" className="primary" disabled={!guidance} onClick={() => setShow(true)}>
+          Show my starting plan
+        </button>
+        {show && guidance && (
+          <div className="guidedResults">
+            <fieldset className="guidedDirections">
+              <legend>Choose your channel direction</legend>
+              {guidance.directions.map((direction, i) => (
+                <label className="guidedDirection" key={direction.name}>
+                  <input type="radio" name="creator-direction" checked={active === i} onChange={() => { select(i); setHook(''); }} />
+                  <span><strong>{direction.name}</strong>{i === guidance.recommended && <em> Recommended</em>}
+                    {active === i && <span>{direction.rationale}</span>}
+
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            <details className="briefOptions"><summary>Weekly plan and episode ideas</summary>
+            <div className="guidedSummary">
+              <p><strong>Suggested format</strong><br />{guidance.format}</p>
+              <p><strong>A manageable week</strong><br />{guidance.plan}</p>
+            </div>
+            {brief.production !== 'text' && (
+              <p>The starter preview is silent. Use the full editor to add your own {brief.production === 'voice' ? 'WAV recording' : 'footage'} after confirming your rights.</p>
+            )}
+            <p>For {guidance.audience}. These are template ideas, not researched facts or evidence of demand. Check sources and permissions before sharing.</p>
+            <ul>{guidance.directions[active].ideas.map(idea => <li key={idea}>{idea}</li>)}</ul>
+            </details>
+            <label>
+              Opening hook <span>(optional edit)</span>
+              <input maxLength={64} value={hook} placeholder={guidance.directions[active].hook}
+                onChange={(e) => setHook(e.target.value)} />
+            </label>
+            <div className="sceneReview" aria-live="polite">
+              <strong>Your three scenes</strong>
+              <ol>{guidedProject(brief, active, hook)?.words?.map((line, i) => <li key={i}>{line}</li>)}</ol>
+              <small>Check facts and permissions before sharing. This silent draft uses illustrations. Add your own media in the full editor.</small>
+            </div>
+            <button type="button" className="primary" onClick={() => {
+              const draft = guidedProject(brief, active, hook);
+              if (draft) apply(draft);
+            }}>Use this direction in my video</button>
+            <p>Replaces the current title, scenes, format and four post notes. Undo restores the version from before your first application; edit every line below.</p>
+          </div>
+        )}
+      </fieldset>
+    </details>
+  );
+}
