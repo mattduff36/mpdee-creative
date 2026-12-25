@@ -129,7 +129,7 @@ export default function Home() {
           <h1 id="hero-title">One idea.<br/>Three shapes.<br/><span style={{color:'#255adb'}}>Your video.</span></h1>
           <p className="hero-description">Start with a few lines or bring your own clip. Trim it, add captions and make a version for each feed, right in your browser.</p>
           <div className="hero-actions"><Link className="button button-dark" href="/create">Create a video <Arrow /></Link><Link className="text-link" href="/excel">Free Excel lessons</Link></div>
-          <p className="hero-note">No sign-up · Up to 60 seconds · Manual posting</p>
+          <p className="hero-note">No sign-up to edit · Up to 60 seconds · Optional online drafts</p>
         </div>
         <div className="cutArt" aria-hidden="true">
           <div className="cutHead">MPDEE <strong>Studio</strong><span>9 : 16</span></div>
@@ -138,9 +138,9 @@ export default function Home() {
         </div>
       </section>
       <section className="container cutSteps" id="creator-guide" aria-label="How the video editor works">
-        <div><small>01 / START</small><h2>Write the hook</h2><p>Plan a three-scene story or choose an MP4 or WebM that you own. Files stay on this device.</p></div>
+        <div><small>01 / START</small><h2>Write the hook</h2><p>Plan a three-scene story or choose an MP4 or WebM that you own. Editing happens on your device.</p></div>
         <div><small>02 / EDIT</small><h2>Find the frame</h2><p>Try vertical, square or landscape. Adjust the trim and edit the words viewers see with the sound off.</p></div>
-        <div><small>03 / EXPORT</small><h2>Take it to your feed</h2><p>Download a video, cover and captions. Publish from your own social apps. You control the final upload. Direct posting is unavailable in this beta.</p></div>
+        <div><small>03 / EXPORT</small><h2>Take it to your feed</h2><p>Download a video, cover and captions. Publish from your own social apps. Save online with a passkey and send short MP4 drafts to Buffer. You decide when to publish.</p></div>
       </section>
 
       <section

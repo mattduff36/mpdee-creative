@@ -1,4 +1,5 @@
 'use client';
+import Destinations from './Destinations';
 import { useRef, useState, useEffect } from 'react';
 import { download, initial, Project } from './local';
 type Draft = {
@@ -219,7 +220,8 @@ export default function Cloud({
   return (
     <details
       onToggle={(e) => {
-        if (e.currentTarget.open && !state && !ready) void act('read');
+        if (e.target === e.currentTarget && e.currentTarget.open && !state && !ready)
+          void act('read');
       }}
     >
       <summary>
@@ -228,7 +230,7 @@ export default function Cloud({
       <p>
         Use a passkey to create a private account. Keep a synced passkey or add a second device. We
         cannot recover lost passkeys. Save up to five projects with titles, captions and settings.
-        Footage and export history stay on your device.
+        Footage stays on your device unless you send it to Buffer.
       </p>
       <p aria-live="polite">{msg}</p>
       <fieldset disabled={blocked || waiting}>
@@ -313,6 +315,7 @@ export default function Cloud({
                 </button>
               </div>
             ))}
+            <Destinations actor={state.actor} project={selected} draft={draft} />
             <button onClick={() => act('backup')}>Add backup passkey</button>
             <button onClick={() => act('export')}>Export account</button>
             <button onClick={() => act('logout')}>Sign out</button>

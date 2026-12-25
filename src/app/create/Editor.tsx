@@ -17,6 +17,8 @@ import {
 } from './local';
 type Vault = Awaited<ReturnType<typeof unlock>>;
 export default function Editor() {
+  const [compact, compress] = useState(false);
+  const [shareClip, share] = useState<File | null>(null);
   const [online, setOnline] = useState(false);
   const [p, set] = useState(initial),
     [vault, store] = useState<Vault | null>(null),
@@ -44,6 +46,7 @@ export default function Editor() {
     (!p.source || (!!duration && p.end <= duration + 0.001));
   const error = (e: unknown) => say(e instanceof Error ? e.message : 'Please retry.');
   function clear() {
+    share(null);
     generation.current++;
     const v = player.current;
     if (v) {
@@ -221,7 +224,12 @@ export default function Editor() {
           source = cap.call(v);
           source.getAudioTracks().forEach((t) => stream.addTrack(t));
         }
-        recorder = new MediaRecorder(stream, { mimeType: format, videoBitsPerSecond: 3400000 });
+        recorder = new MediaRecorder(stream, {
+          mimeType: format,
+          videoBitsPerSecond: compact
+            ? Math.min(2600000, Math.max(290000, Math.floor(23000000 / length - 140000)))
+            : 3400000,
+        });
         const r = recorder;
         done = new Promise<void>((ok) => {
           r.onstop = () => ok();
@@ -270,6 +278,10 @@ export default function Editor() {
         if (!blob.size || ac.signal.aborted) throw Error('No recording produced. Please retry.');
         const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
         download(blob, 'studio-' + p.network + '.' + ext);
+        const file = new File([blob], 'studio-' + p.network + '.' + ext, {
+          type: ext === 'mp4' ? 'video/mp4' : 'video/webm',
+        });
+        if (navigator.canShare?.({ files: [file] })) share(file);
         patch({
           history: [
             new Date().toLocaleString('en-GB') + ' · ' + p.network + ' · ' + p.ratio + ' · ' + ext,
@@ -440,6 +452,19 @@ export default function Editor() {
               >
                 Export video
               </button>
+              {shareClip && rights && (
+                <button
+                  onClick={async () => {
+                    try {
+                      await navigator.share({ files: [shareClip] });
+                    } catch {
+                      say('Sharing stopped. Your download is still available.');
+                    }
+                  }}
+                >
+                  Share last export
+                </button>
+              )}
             </>
           )}
           {!valid && <p>Choose a valid trim of 1–60 seconds. Reselect any missing source video.</p>}
@@ -449,6 +474,10 @@ export default function Editor() {
           <button onClick={() => open({ ...initial(), idea: '', title: '', words: ['', '', ''] })}>
             New draft
           </button>
+          <label>
+            <input type="checkbox" checked={compact} onChange={(e) => compress(e.target.checked)} />
+            Smaller export for Buffer drafts · reduced quality, check file size after export
+          </label>
           <label className="right">
             <input
               type="checkbox"
@@ -477,7 +506,7 @@ export default function Editor() {
             />
           </label>
           <small>
-            1–60 seconds · 50 MiB · 1080p maximum. Chrome desktop recommended. Video stays on this
+            1–60 seconds · 50 MiB · 1080p maximum. Chrome desktop recommended. Editing stays on this
             device.
           </small>
           {(p.source || loading) && (
@@ -605,8 +634,8 @@ export default function Editor() {
             </select>
           </label>
           <p>
-            {p.network} · Export only. No connected account. Check the format in your social app and
-            post manually.
+            Prepare copy for {p.network}. Post manually or save your project online and use the
+            Buffer draft panel above.
           </p>
           <label>
             {p.network} description
@@ -660,10 +689,12 @@ export default function Editor() {
         <h2>Private by design</h2>
         <p>
           Use only material you own or have permission to share. Workspace names are visible on this
-          device. Draft text is encrypted locally. Downloads are separate, unencrypted files. Delete
-          saved projects above and remove downloads separately. No social connections, scheduled
-          posts, fees or revenue sharing in this beta.
+          device. Local drafts are encrypted in this browser. Online drafts are stored on our server
+          with your creator account. Downloads are separate, unencrypted files. Delete saved
+          projects above and remove downloads separately. Optional Buffer access uses separate
+          consent. No scheduled posts, fees or revenue sharing in this beta.
         </p>
+        <Link href="/create/privacy">Privacy and beta terms</Link> ·{' '}
         <a href="mailto:creative@mpdee.co.uk?subject=Studio%20support">Report misuse or get help</a>{' '}
         · <Link href="/">MPDEE Creative</Link>
       </footer>

@@ -39,6 +39,14 @@ try {
       await c.query(sql);
       await c.query(`
  create unique index if not exists creator_key_unique on creator_key("credentialID");
+ create table if not exists creator_link(
+ owner_id text primary key references creator_user(id) on delete cascade,
+ session_id text not null references creator_session(id) on delete cascade,
+ state_hash text unique, sealed text not null, expires timestamptz not null);
+ create table if not exists creator_delivery(
+ owner_id text not null references creator_user(id) on delete cascade,
+ channel text not null, digest text not null, result text not null, receipt text,
+ created timestamptz default now(), primary key(owner_id,channel,digest));
  create table if not exists creator_project(
  id uuid primary key, owner_id text not null references creator_user(id) on delete cascade,
  revision integer not null default 1, data jsonb not null check(octet_length(data::text)<=16384),

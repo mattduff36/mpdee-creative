@@ -73,6 +73,12 @@ export function creatorService(
   secret: string,
   available: () => Promise<boolean>,
   send: (email: string, otp: string) => Promise<void>,
+  social?: (
+    r: Request,
+    actor: string,
+    sid: string,
+    limit: (id: string, max: number, seconds: number) => Promise<boolean>,
+  ) => Promise<Response>,
 ) {
   const hash = (s: string) => createHmac('sha256', secret).update(s).digest('hex');
   const auth = betterAuth({
@@ -145,9 +151,12 @@ export function creatorService(
     return result.rowCount === 1;
   }
   async function handle(r: Request) {
+    const path = new URL(r.url).pathname;
+    const callback = path === '/api/creator/buffer/callback' && r.method === 'GET';
     if (
       new URL(r.url).origin !== origin ||
-      (r.headers.get('sec-fetch-site') &&
+      (!callback &&
+        r.headers.get('sec-fetch-site') &&
         !['same-origin', 'none'].includes(r.headers.get('sec-fetch-site')!))
     )
       return reject(403);
@@ -160,6 +169,19 @@ export function creatorService(
       origin,
       'content-type': 'application/json',
     });
+    if (path === '/api/creator/buffer' || callback) {
+      if (!social || (!callback && (r.method !== 'POST' || r.headers.get('origin') !== origin)))
+        return reject(403);
+      const account = await auth.api.getSession({ headers });
+      if (
+        !account ||
+        (!account.user.emailVerified && !account.user.email.endsWith('@creator.invalid'))
+      )
+        return reject(401);
+      if (!callback && r.headers.get('x-creator') !== account.user.id) return reject(403);
+      if (!(await allow('social:' + account.user.id, 25, 900))) return reject(429);
+      return social(r, account.user.id, account.session.id, allow);
+    }
     let body: z.infer<typeof input> | undefined;
     if (r.method === 'POST') {
       if (
@@ -327,6 +349,16 @@ export function creatorService(
       actor: who,
       email: session.user.emailVerified ? session.user.email : session.user.name,
       projects: saved.rows,
+      ...(body?.op === 'export'
+        ? {
+            deliveries: (
+              await pool.query(
+                'select channel,result,receipt,created from creator_delivery where owner_id=$1',
+                [who],
+              )
+            ).rows,
+          }
+        : {}),
     });
   }
   return handle;

@@ -1,0 +1,78 @@
+import Link from 'next/link';
+import '../editor.css';
+export const metadata = {
+  title: 'Privacy and beta terms | MPDEE Studio',
+  alternates: { canonical: 'https://mpdee-creative.co.uk/create/privacy' },
+};
+export default function Privacy() {
+  return (
+    <main className="maker">
+      <header>
+        <Link href="/create">
+          MPDEE <strong>Studio</strong>
+        </Link>
+      </header>
+      <h1>Privacy and beta terms</h1>
+      <p>
+        MPDEE Creative offers this video editor as a free beta. There are no subscription charges,
+        revenue deductions or promises about reach or earnings. Features and limits can change. Keep
+        your own copy of important files.
+      </p>
+      <h2>Your work</h2>
+      <p>
+        You retain your rights. Only use material you have permission to edit and share. You are
+        responsible for checking your exports, captions, music rights, AI disclosures and audience
+        settings. Do not upload unlawful, harmful or confidential material.
+      </p>
+      <h2>Local editing</h2>
+      <p>
+        Editing and rendering happen in your browser. Local workspace names are visible on this
+        device. Local draft text is encrypted with your passphrase. We cannot recover it. Delete the
+        workspace in the editor or clear site data. Your original media and downloaded files remain
+        under your control.
+      </p>
+      <h2>Online projects</h2>
+      <p>
+        With a creator account we store your account identifier, passkey public credentials, sign-in
+        sessions and the project text and settings you choose to save. Your device handles
+        biometrics. We never receive a fingerprint or face scan. If you use email sign-in when
+        available, Resend processes your address and verification message. Passkey accounts need a
+        synced or backup key for recovery.
+      </p>
+      <p>
+        We process account and project data to provide the requested service. We use limited
+        security and rate-limit records to prevent misuse. Hosting and database providers include
+        Vercel and Neon. These providers may process technical data outside the UK. Session access
+        lasts up to one day. Expired records are cleaned during subsequent use. We do not sell your
+        projects or use them to train models.
+      </p>
+      <h2>Buffer is optional</h2>
+      <p>
+        Connecting opens Buffer’s own consent screen. We store a short-lived encrypted authorisation
+        for the current session, eligible channel details and draft receipts. This authorisation
+        expires within an hour. We send the selected MP4, title, post text and relevant settings to
+        Buffer when you confirm a draft transfer. This may make them visible to members of your
+        Buffer organisation. We do not publish them automatically.
+      </p>
+      <p>
+        Disconnect in Studio to remove the local connection. You can also revoke the app in Buffer’s
+        settings. Delete transferred files and drafts separately in Buffer. For its data practices,
+        see <a href="https://buffer.com/legal">Buffer’s policies</a>.
+      </p>
+      <h2>Control and support</h2>
+      <p>
+        Use Export account for saved project data and draft receipts. Deleting a project removes it
+        from the active workspace. Receipts stay with the account to prevent duplicate transfers.
+        Use Delete account to remove your online projects, sessions, keys, connections and receipts.
+        Technical logs and backups may remain subject to provider retention. This does not remove
+        your local downloads, local workspaces or passkeys in your device manager.
+      </p>
+      <p>
+        For access, correction, deletion, objections, complaints or reports of misuse, contact{' '}
+        <a href="mailto:creative@mpdee.co.uk">creative@mpdee.co.uk</a>. UK users can also contact
+        the <a href="https://ico.org.uk/">Information Commissioner’s Office</a>.
+      </p>
+      <Link href="/create">Return to the editor</Link>
+    </main>
+  );
+}
