@@ -1,5 +1,6 @@
 'use client';
 import Planner from './Planner';
+import { candidates, makeRecorder, container } from './recording';
 import Brief from './Brief';
 import { modes } from './motion';
 import Cloud from './Cloud';
@@ -20,6 +21,8 @@ import {
 } from './local';
 type Vault = Awaited<ReturnType<typeof unlock>>;
 export default function Editor() {
+  const [support, detect] = useState<string | null>(null);
+  const audioGraph = useRef<{ ctx: AudioContext; node: MediaElementAudioSourceNode } | null>(null);
   const [voice, attach] = useState<File | null>(null);
   const [briefKey, resetBrief] = useState(0);
   const [compact, compress] = useState(false);
@@ -43,6 +46,17 @@ export default function Editor() {
     saving = useRef(false),
     generation = useRef(0);
   const patch = (changes: Partial<Project>) => set((old) => ({ ...old, ...changes }));
+  useEffect(() => {
+    const audio = !!voice || p.source;
+    const canRoute =
+      !p.source ||
+      typeof (player.current as (HTMLVideoElement & { captureStream?: unknown }) | null)
+        ?.captureStream === 'function' ||
+      typeof AudioContext !== 'undefined';
+    detect(
+      (voice && typeof AudioContext === 'undefined') || !canRoute ? '' : candidates(audio)[0] || '',
+    );
+  }, [voice, p.source]);
   const renderKey = JSON.stringify([
     p.title,
     p.idea,
@@ -118,6 +132,8 @@ export default function Editor() {
   useEffect(
     () => () => {
       controller.current?.abort();
+      void audioGraph.current?.ctx.close();
+      audioGraph.current = null;
       generation.current++;
       if (player.current) URL.revokeObjectURL(player.current.src);
     },
@@ -205,8 +221,10 @@ export default function Editor() {
     progress(0);
     say(record ? 'Exporting in real time. Keep this tab visible.' : 'Playing preview.');
     const v = player.current!,
-      c = canvas.current!,
-      stream = new MediaStream();
+      c = canvas.current!;
+    let limitHit = false;
+    let stream: MediaStream | undefined;
+    let sink: MediaStreamAudioDestinationNode | undefined;
     let context: AudioContext | undefined, track: AudioBufferSourceNode | undefined;
     let recorder: MediaRecorder | undefined, source: MediaStream | undefined;
     const stop = () => {
@@ -214,7 +232,39 @@ export default function Editor() {
     };
     document.addEventListener('visibilitychange', stop);
     try {
+      if (record) {
+        if (!candidates(!!voice || p.source).length)
+          throw Error(
+            'Recording is unavailable. Try another browser or download your project and captions.',
+          );
+        share(null);
+        keep(null);
+        stream = new MediaStream();
+      }
+      if (p.source && audioGraph.current) await audioGraph.current.ctx.resume();
+      if (p.source && record && !('captureStream' in v && typeof v.captureStream === 'function')) {
+        if (!audioGraph.current) {
+          const ctx = new AudioContext();
+          try {
+            const node = ctx.createMediaElementSource(v);
+            node.connect(ctx.destination);
+            audioGraph.current = { ctx, node };
+          } catch (e) {
+            void ctx.close();
+            throw e;
+          }
+        }
+        const graph = audioGraph.current;
+        await graph.ctx.resume();
+        if (graph.ctx.state !== 'running')
+          throw Error('Audio is paused. Enable media playback and try again.');
+        sink = graph.ctx.createMediaStreamDestination();
+        graph.node.connect(sink);
+        stream!.addTrack(sink.stream.getAudioTracks()[0]);
+      }
       if (voice && !p.source && rights) {
+        if (typeof AudioContext === 'undefined')
+          throw Error('Audio playback unavailable. Remove the recording or use another browser.');
         context = new AudioContext();
         await context.resume();
         const audio = await context.decodeAudioData(await voice.arrayBuffer());
@@ -226,23 +276,11 @@ export default function Editor() {
         if (record) {
           const out = context.createMediaStreamDestination();
           track.connect(out);
-          stream.addTrack(out.stream.getAudioTracks()[0]);
+          stream!.addTrack(out.stream.getAudioTracks()[0]);
         } else track.connect(context.destination);
       }
       const chunks: Blob[] = [];
-      const format =
-        record && typeof MediaRecorder !== 'undefined'
-          ? [
-              'video/mp4;codecs=avc1.42E01F,mp4a.40.2',
-              'video/mp4',
-              'video/webm;codecs=vp8,opus',
-              'video/webm',
-            ].find((m) => MediaRecorder.isTypeSupported(m))
-          : undefined;
-      if (record && (!format || !c.captureStream))
-        throw Error(
-          'Recording is unavailable. Try current Chrome or download your project and captions.',
-        );
+      let bytes = 0;
       if (p.source) {
         v.currentTime = p.start;
         if (v.seeking)
@@ -258,26 +296,33 @@ export default function Editor() {
       draw(c, p, 0, p.source ? v : undefined);
       let done: Promise<void> | undefined;
       if (record) {
+        const capture = stream!;
         c.captureStream(30)
           .getTracks()
-          .forEach((t) => stream.addTrack(t));
-        if (p.source) {
+          .forEach((t) => capture.addTrack(t));
+        if (p.source && !sink) {
           const cap = (v as HTMLVideoElement & { captureStream?: () => MediaStream }).captureStream;
           if (!cap) throw Error('This browser cannot capture clip audio. Try Chrome on desktop.');
           source = cap.call(v);
-          source.getAudioTracks().forEach((t) => stream.addTrack(t));
+          source.getAudioTracks().forEach((t) => capture.addTrack(t));
         }
-        recorder = new MediaRecorder(stream, {
-          mimeType: format,
-          videoBitsPerSecond: compact
+        recorder = makeRecorder(
+          capture,
+          compact
             ? Math.min(2600000, Math.max(290000, Math.floor(23000000 / length - 140000)))
             : 3400000,
-        });
+        );
         const r = recorder;
         done = new Promise<void>((ok) => {
           r.onstop = () => ok();
         });
         r.ondataavailable = (e) => {
+          bytes += e.data.size;
+          if (bytes > 32 * 1048576) {
+            limitHit = true;
+            ac.abort();
+            return;
+          }
           if (e.data.size) chunks.push(e.data);
         };
         r.onerror = () => ac.abort();
@@ -317,14 +362,24 @@ export default function Editor() {
       v.pause();
       if (recorder) {
         recorder.stop();
-        await done;
+        await Promise.race([
+          done,
+          new Promise<never>((_, fail) =>
+            setTimeout(
+              () => fail(Error('Recorder did not finish. Shorten the clip and try again.')),
+              8000,
+            ),
+          ),
+        ]);
         const blob = new Blob(chunks, { type: recorder.mimeType });
         if (!blob.size || ac.signal.aborted) throw Error('No recording produced. Please retry.');
-        const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
-        download(blob, 'studio-' + p.network + '.' + ext);
+        const ext = await container(blob);
+        if (ac.signal.aborted) throw Error('Cancelled.');
+
         const file = new File([blob], 'studio-' + p.network + '.' + ext, {
           type: ext === 'mp4' ? 'video/mp4' : 'video/webm',
         });
+        download(file, file.name);
         keep({ key: renderKey, file });
         if (navigator.canShare?.({ files: [file] })) share(file);
         patch({
@@ -334,17 +389,26 @@ export default function Editor() {
           ].slice(0, 10),
         });
         say(
-          'Download requested. Check playback and sound before posting. Save your draft to keep this history.',
+          (ext === 'webm'
+            ? 'WebM download requested. Check app support. Renaming it will not convert it to MP4.'
+            : 'MP4 download requested. Check playback and sound before posting.') +
+            ' ' +
+            formats[p.ratio].join(' × ') +
+            ' · ' +
+            (file.size / 1048576).toFixed(1) +
+            ' MiB.',
         );
       } else say('Preview complete.');
     } catch (e) {
-      error(e);
+      if (limitHit) say('Recording stopped at 32 MiB. Trim the clip or select smaller export.');
+      else error(e);
     } finally {
       v.pause();
       track?.disconnect();
       void context?.close();
       if (recorder?.state === 'recording') recorder.stop();
-      [...stream.getTracks(), ...(source?.getTracks() || [])].forEach((t) => t.stop());
+      if (sink) audioGraph.current?.node.disconnect(sink);
+      [...(stream?.getTracks() || []), ...(source?.getTracks() || [])].forEach((t) => t.stop());
       document.removeEventListener('visibilitychange', stop);
       controller.current = null;
       work(false);
@@ -482,9 +546,19 @@ export default function Editor() {
               onChange={(e) => seek(+e.target.value)}
             />
           </label>
+          {support !== null && (
+            <p aria-live="polite">
+              {formats[p.ratio].join(' × ')} ·{' '}
+              {support.startsWith('video/mp4')
+                ? 'MP4 preferred. Check playback before posting.'
+                : support
+                  ? 'WebM only. Some social apps need MP4. Use another browser for MP4.'
+                  : 'Recording is unavailable here. Save your project and captions, then reopen in a recording-capable browser.'}
+            </p>
+          )}
           {busy ? (
             <>
-              <progress value={pct} max={100} />
+              <progress aria-label="Playback progress" value={pct} max={100} />
               <button onClick={() => controller.current?.abort()}>Cancel</button>
             </>
           ) : (
@@ -493,7 +567,7 @@ export default function Editor() {
                 Preview
               </button>
               <button
-                disabled={!valid || loading || !rights}
+                disabled={!valid || loading || !rights || support === ''}
                 className="primary"
                 onClick={() => play(true)}
               >
@@ -544,12 +618,12 @@ export default function Editor() {
             I have the rights to use and export this content, including any audio.
           </label>
           <label>
-            Choose video · MP4 or WebM
+            Choose video · MP4, WebM or MOV
             <input
               type="file"
               ref={file}
               disabled={!rights || loading}
-              accept="video/mp4,video/webm"
+              accept="video/mp4,video/webm,video/quicktime,.mov"
               onChange={(e) => {
                 const f = e.target.files?.[0];
                 if (f) void select(f);
@@ -790,9 +864,10 @@ export default function Editor() {
             Project JSON
           </button>
           <p>
-            Video export runs in real time. Trim points are approximate. Keep private material out
-            of the source clip. Motion templates are silent unless you attach a recording. Your
-            browser chooses MP4 or WebM. Review your download before sharing.
+            Up to 50 MiB input, 32 MiB recorded output. Keep this tab visible. MOV support depends
+            on your device. Video export runs in real time. Trim points are approximate. Keep
+            private material out of the source clip. Motion templates are silent unless you attach a
+            recording. Your browser chooses MP4 or WebM. Review your download before sharing.
           </p>
           <Planner p={p} clip={rights && rendered?.key === renderKey ? rendered.file : null} />
           {p.history.map((s, i) => (

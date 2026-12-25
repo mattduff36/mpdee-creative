@@ -193,7 +193,7 @@ export function motion(
     g.restore();
   }
   g.restore();
-  const max = wide ? w * 0.39 : w * 0.796;
+  const max = wide ? w * 0.39 : w * (h > w ? 0.7 : 0.796);
   const size = wide ? 55 : h > w ? 60 : 41;
   const text = p.words[i].trim().replace(/\s+/g, ' ');
   let lines: string[] = [],
@@ -216,10 +216,10 @@ export function motion(
       }
     }
     if (line) lines.push(line);
-    if (lines.length * font * 1.12 <= h * (wide ? 0.51 : 0.283)) break;
+    if (lines.length * font * 1.12 <= h * (wide ? 0.51 : h > w ? 0.213 : 0.283)) break;
   }
   const x = w * (wide ? 0.52 : 0.096),
-    y = h * (wide ? 0.5 : 0.706) - (lines.length - 1) * font * 0.56;
+    y = h * (wide ? 0.5 : h > w ? 0.66 : 0.706) - (lines.length - 1) * font * 0.56;
   g.textAlign = 'left';
   g.textBaseline = 'middle';
   g.fillStyle = mode === 2 ? paper : light;

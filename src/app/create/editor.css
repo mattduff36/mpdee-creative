@@ -192,3 +192,5 @@
 .maker .journal form,.maker .journal article{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:14px 0;border-top:1px solid #bbcadd}
 .maker .journal .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr))}
 .maker .journal input,.maker .journal select,.maker .journal label{min-width:0;max-width:100%}
+
+.maker .screen p {color:#edf5ff;line-height:1.45;font-size:1rem;overflow-wrap:anywhere}

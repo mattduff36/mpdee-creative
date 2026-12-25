@@ -60,12 +60,17 @@ export async function inspectFile(file: File) {
       /\.mp4$/i.test(file.name)
     ) &&
     !(
+      (file.type === 'video/quicktime' || !file.type) &&
+      /\.mov$/i.test(file.name) &&
+      String.fromCharCode(...b.slice(4, 8)) === 'ftyp'
+    ) &&
+    !(
       file.type === 'video/webm' &&
       b.slice(0, 4).join('.') === '26.69.223.163' &&
       /\.webm$/i.test(file.name)
     )
   )
-    throw Error('This file does not match a supported MP4 or WebM video.');
+    throw Error('This file does not match a supported MP4, WebM or MOV video.');
 }
 export function cues(p: Project) {
   const stamp = (t: number) =>
@@ -154,24 +159,34 @@ export function draw(c: HTMLCanvasElement, p: Project, t: number, v?: HTMLVideoE
     g.font = 'bold 40px system-ui';
     g.fillText(p.title, w / 2, h * 0.13, w * 0.8);
   }
+  const portrait = h > w,
+    capWidth = w * (portrait ? 0.7 : 0.78),
+    center = w * (portrait ? 0.46 : 0.5);
   const words = p.words[i].trim().split(/\s+/),
     lines: string[] = [];
   g.font = 'bold 42px system-ui';
   let line = '';
   for (const word of words) {
-    if (line && g.measureText(line + ' ' + word).width > w * 0.78) {
+    if (line && g.measureText(line + ' ' + word).width > capWidth) {
       lines.push(line);
       line = '';
     }
-    line += (line ? ' ' : '') + word;
+    if (line) line += ' ';
+    for (const c of Array.from(word)) {
+      if (g.measureText(line + c).width > capWidth) {
+        lines.push(line);
+        line = '';
+      }
+      line += c;
+    }
   }
   if (line) lines.push(line);
-  const y = h * 0.79 - 52 * lines.length + 8 * Math.pow(1 - u, 8);
+  const y = h * (portrait ? 0.74 : 0.79) - 52 * lines.length + 8 * Math.pow(1 - u, 8);
   if (lines.length) {
     g.fillStyle = 'rgba(4,10,24,.9)';
-    g.fillRect(w * 0.075, y - 9, w * 0.85, lines.length * 52 + 18);
+    g.fillRect(center - capWidth / 2 - 16, y - 9, capWidth + 32, lines.length * 52 + 18);
     g.fillStyle = '#fff';
-    lines.forEach((s, j) => g.fillText(s, w / 2, y + 26 + j * 52, w * 0.78));
+    lines.forEach((s, j) => g.fillText(s, center, y + 26 + j * 52, capWidth));
   }
   g.fillStyle = p.colour;
   g.fillRect(w * 0.075, h * 0.87, w * 0.85 * phase, 6);

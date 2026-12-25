@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { cues, download, destinations, Network, Project } from './local';
+import { formats, cues, download, destinations, Network, Project } from './local';
 const checks: Record<Network, string> = {
   YouTube: 'Check the Shorts title, visibility and audience.',
   Instagram: 'Check the Reel cover, feed crop and caption.',
@@ -35,6 +35,8 @@ export default function Planner({ p, clip }: { p: Project; clip: File | null }) 
               description: p.notes[name],
               video,
               ratio: p.ratio,
+              dimensions: formats[p.ratio],
+              mimeType: clip.type,
               captions: 'captions.srt',
               state: 'manual review',
               check: checks[name],
@@ -46,6 +48,9 @@ export default function Planner({ p, clip }: { p: Project; clip: File | null }) 
       }
       files['Review.txt'] = strToU8(
         [
+          video === 'video.webm'
+            ? 'WebM video. Check destination support. Renaming does not convert it to MP4.'
+            : 'MP4 video. Verify playback and sound before publishing.',
           'Manual upload only. Nothing has been posted or scheduled.',
           'One shared video. Review playback, file compatibility, captions and rights before posting.',
           ...chosen.map((n) => n + ' - ' + checks[n]),
