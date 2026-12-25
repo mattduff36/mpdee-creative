@@ -1,5 +1,6 @@
 'use client';
-import { useState } from 'react';
+import { coverFrame } from './cover';
+import { useEffect, useRef, useState } from 'react';
 import { formats, cues, download, destinations, Network, Project } from './local';
 const checks: Record<Network, string> = {
   YouTube: 'Check the Shorts title, visibility and audience.',
@@ -11,10 +12,51 @@ export default function Planner({ p, clip }: { p: Project; clip: File | null }) 
   const [chosen, select] = useState<Network[]>([]),
     [message, say] = useState(''),
     [busy, work] = useState(false);
+  const [frame, chooseFrame] = useState(0);
+  const [preview, setPreview] = useState<{
+    file: File; index: number; url?: string; image?: Blob; seconds?: number;
+  } | null>(null);
+  const [disclosure, setDisclosure] = useState('Review required');
+  const revision = useRef<AbortController | null>(null);
+  useEffect(() => {
+    say('');
+    const token = new AbortController();
+    revision.current = token;
+    return () => token.abort();
+  }, [p, clip, frame, disclosure]);
+  useEffect(() => {
+    chooseFrame(0);
+  }, [clip]);
+  useEffect(() => {
+    setDisclosure('Review required');
+  }, [clip,p.notes,p.title]);
+  // Clip identity already binds all rendered fields. Avoid decoding again on copy edits.
+  const timesKey = JSON.stringify([p.words, p.start, p.end, p.idea, p.style, p.ratio, p.source]);
+  useEffect(() => {
+    setPreview(null);
+    if (!clip) return;
+    const controller = new AbortController();
+    let url: string | undefined;
+    coverFrame(clip, p, frame, controller.signal).then(({image,seconds}) => {
+      if (controller.signal.aborted) return;
+      url = URL.createObjectURL(image);
+      setPreview({file:clip,index:frame,image,url,seconds});
+    }).catch(() => {
+      if (!controller.signal.aborted) setPreview({file:clip,index:frame});
+    });
+    return () => {
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clip,frame,timesKey]);
+  const cover = preview?.file === clip && preview?.index === frame ? preview : null;
   const ready =
-    !!clip && !!p.title.trim() && chosen.length > 0 && chosen.every((n) => p.notes[n].trim());
+    !!clip && !!cover && !!p.title.trim() && chosen.length > 0 && chosen.every((n) => p.notes[n].trim());
   async function pack() {
     if (!clip || !ready || busy) return;
+    const current = revision.current;
+    if (!current || current.signal.aborted) return;
     work(true);
     say('Preparing files on this device…');
     try {
@@ -24,7 +66,24 @@ export default function Planner({ p, clip }: { p: Project; clip: File | null }) 
         [video]: new Uint8Array(await clip.arrayBuffer()),
         'captions.srt': strToU8(cues(p)),
       };
+      if (cover?.image) files['cover.jpg'] = new Uint8Array(await cover.image.arrayBuffer());
+      const guidance = [
+        'You confirmed usage rights in Studio. Keep the source permissions with your private project.',
+        'Check permission to publish each face, voice, photograph and recording on the chosen channels.',
+        'Include any required credits in each caption. Verify advertising and AI disclosures before posting.',
+        'Disclosure review - ' + disclosure,
+        cover?.image
+          ? 'Cover from ' + cover.seconds + ' seconds. If a channel only accepts a frame, select this moment in the video.'
+          : 'No cover could be decoded on this device. Select a frame in the destination app.',
+        'Text is visible in the video. Check the preview before enabling a second layer of captions.',
+      ];
+      files['Rights and cover.txt'] = strToU8(guidance.join('\n'));
       for (const name of chosen) {
+        files[name + '/Steps.txt'] = strToU8([
+          'Open ' + name + ' and confirm the destination account.',
+          'Select ' + video + ' from the main folder. Copy the title and caption from this folder.',
+          checks[name], ...guidance, 'Check visibility and playback before choosing whether to publish.',
+        ].join('\n'));
         files[name + '/caption.txt'] = strToU8(p.notes[name]);
         files[name + '/title.txt'] = strToU8(p.title);
         files[name + '/metadata.json'] = strToU8(
@@ -38,6 +97,10 @@ export default function Planner({ p, clip }: { p: Project; clip: File | null }) 
               dimensions: formats[p.ratio],
               mimeType: clip.type,
               captions: 'captions.srt',
+              cover: cover?.image ? 'cover.jpg' : null,
+              coverSeconds: cover?.seconds ?? null,
+              rights: 'creator confirmed at export',
+              disclosure,
               state: 'manual review',
               check: checks[name],
             },
@@ -56,6 +119,10 @@ export default function Planner({ p, clip }: { p: Project; clip: File | null }) 
           ...chosen.map((n) => n + ' - ' + checks[n]),
         ].join('\n'),
       );
+      if (current.signal.aborted) {
+        say('Your project changed. Review it and download again.');
+        return;
+      }
       download(
         new Blob([new Uint8Array(zipSync(files, { level: 0 }))], { type: 'application/zip' }),
         'studio-pack.zip',
@@ -107,6 +174,37 @@ export default function Planner({ p, clip }: { p: Project; clip: File | null }) 
             ? 'Use manual upload and check format support. This file cannot go to Buffer here.'
             : ''}
         </p>
+      )}
+      {clip && (
+        <div className="coverChoice">
+          <label>
+            Cover frame
+            <select value={frame} onChange={e=>chooseFrame(Number(e.target.value))}>
+              {['Opening','Key point','Ending'].map((label,i)=>
+                <option key={label} value={i}>{label}</option>
+              )}
+            </select>
+          </label>
+          {!cover ? <p role="status">Reading the exported video...</p> : cover.url ? (
+            <figure style={{margin:'12px 0'}}>
+              {/* Local, short-lived object URL. No remote optimisation. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={cover.url} alt={'Selected cover frame. '+p.words[frame]}
+                style={{width:'auto',height:'auto',maxWidth:'100%',maxHeight:240}} />
+              <figcaption>Cover at {cover.seconds}s · Included as a JPEG. Some apps ask you to select a frame instead.</figcaption>
+            </figure>
+          ) : <p>Cover unavailable here. Your pack still works. Select a frame in the destination app.</p>}
+          <label>
+            Advertising and AI disclosures
+            <select value={disclosure} onChange={e=>setDisclosure(e.target.value)}>
+              <option>Review required</option>
+              <option>Included in the post copy</option>
+              <option>Apply in each destination app</option>
+              <option>Reviewed and not required</option>
+            </select>
+          </label>
+          <p>You confirmed usage rights. Check credits and disclosures separately for each channel.</p>
+        </div>
       )}
       <button disabled={!ready} onClick={pack}>
         Download selected pack

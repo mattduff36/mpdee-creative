@@ -2,6 +2,7 @@
 import Examples from './Examples';
 import { topics } from './topics';
 import { sample, Starter } from './Starter';
+import { voiceReview, reviewTiming } from './voiceReview';
 import { cuts, sceneAt, sceneSeek } from './direction';
 import GuidedCreator from './GuidedCreator';
 import { frames } from './frames';
@@ -61,6 +62,27 @@ export default function Editor({
   const [support, detect] = useState<string | null>(null);
   const audioGraph = useRef<{ ctx: AudioContext; node: MediaElementAudioSourceNode } | null>(null);
   const [voice, attach] = useState<File | null>(null);
+  const [audioCheck, setAudioCheck] = useState<{
+    file: File; summary?: ReturnType<typeof voiceReview>
+  } | null>(null);
+  const [allowTrim, setAllowTrim] = useState(false);
+  useEffect(() => {
+    setAudioCheck(null);
+    if (!voice) return;
+    let active = true;
+    async function inspect(file: File) {
+      try {
+        const data = await file.arrayBuffer();
+        if (!active) return;
+        const decoded = await new OfflineAudioContext(1, 1, 24000).decodeAudioData(data);
+        if (active) setAudioCheck({ file, summary: voiceReview(decoded) });
+      } catch {
+        if (active) setAudioCheck({ file });
+      }
+    }
+    void inspect(voice);
+    return () => { active=false; };
+  }, [voice]);
   const [briefKey, resetBrief] = useState(0);
   const [guidedUndo, setGuidedUndo] = useState<GuidedSnapshot | null>(null);
   const [compact, compress] = useState(false);
@@ -122,6 +144,9 @@ export default function Editor({
     keep(null);
   }, [renderKey, rights, voice, still]);
   const length = p.end - p.start;
+  const summary = audioCheck?.file === voice ? audioCheck?.summary : undefined;
+  const timing = summary ? reviewTiming(summary,length) : null;
+  useEffect(() => { setAllowTrim(false); }, [voice,length]);
   const valid =
     (p.style !== 'Brand photos' || !!still) &&
     Number.isFinite(length) &&
@@ -298,6 +323,10 @@ export default function Editor({
   }
   async function play(record: boolean) {
     if (controller.current || !valid || loading) return;
+    if (record && voice && !p.source && timing?.cutsSpeech && !allowTrim) {
+      say('Your ending would be cut off. Choose Fit video to recording or confirm the trim under Source.');
+      return;
+    }
     const ac = new AbortController();
     controller.current = ac;
     if (guided) canvas.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
@@ -397,6 +426,8 @@ export default function Editor({
         if (audio.duration > 60 || audio.numberOfChannels > 2)
           throw Error('Choose up to 60 seconds of mono or stereo audio.');
         if (ac.signal.aborted) throw Error('Cancelled.');
+        if (record && !allowTrim && reviewTiming(voiceReview(audio),length).cutsSpeech)
+          throw Error('Review the recording length under Source before exporting.');
         track = context.createBufferSource();
         track.buffer = audio;
         if (record) {
@@ -1062,7 +1093,32 @@ export default function Editor({
                   16-bit PCM WAV, up to 12 MiB and 60 seconds. Audio starts at the first scene and
                   ends with the video or recording. Reselect it after reopening a project.
                 </p>
-                {voice && <button onClick={() => attach(null)}>Remove recording</button>}
+                {voice && (
+                  <div>
+                    <p role="status">
+                      {summary && timing ? (
+                        <>
+                          Recording {summary.duration.toFixed(2)}s · Video {length.toFixed(2)}s. {timing.advice}
+                          {summary.overload && ' Loud peaks detected. Listen for distortion.'}
+                        </>
+                      ) : audioCheck?.file === voice ? 'Could not measure this recording. Check it in preview.' : 'Checking recording length…'}
+                    </p>
+                    {summary && summary.finalSound > 0 && Math.abs(length-summary.suggested)>.01 && (
+                      <button type="button" onClick={()=>{
+                        patch({start:0,end:summary.suggested});
+                        seek(0);
+                        say('Video timing adjusted. Check the scene changes in preview.');
+                      }}>Fit video to recording · {summary.suggested.toFixed(2)}s</button>
+                    )}
+                    {timing?.cutsSpeech && (
+                      <label>
+                        <input type="checkbox" checked={allowTrim} onChange={e=>setAllowTrim(e.target.checked)} />
+                        Intentionally cut the recording at {length.toFixed(2)}s
+                      </label>
+                    )}
+                    <button onClick={() => attach(null)}>Remove recording</button>
+                  </div>
+                )}
               </>
             )}
             <label>
