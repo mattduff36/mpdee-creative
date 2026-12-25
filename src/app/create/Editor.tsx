@@ -1,0 +1,658 @@
+'use client';
+import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
+import {
+  initial,
+  formats,
+  draw,
+  download,
+  cues,
+  inspectFile,
+  unlock,
+  destinations,
+  storyboard,
+  Project,
+  Network,
+} from './local';
+type Vault = Awaited<ReturnType<typeof unlock>>;
+export default function Editor() {
+  const [p, set] = useState(initial),
+    [vault, store] = useState<Vault | null>(null),
+    [status, say] = useState('Try the sample or start a new draft.'),
+    [busy, work] = useState(false),
+    [pct, progress] = useState(0),
+    [rights, confirmRights] = useState(false),
+    [duration, limit] = useState(0),
+    [time, seek] = useState(0),
+    [loading, load] = useState(false);
+  const canvas = useRef<HTMLCanvasElement>(null),
+    player = useRef<HTMLVideoElement>(null),
+    file = useRef<HTMLInputElement>(null),
+    controller = useRef<AbortController | null>(null),
+    last = useRef(0),
+    saving = useRef(false),
+    generation = useRef(0);
+  const patch = (changes: Partial<Project>) => set((old) => ({ ...old, ...changes }));
+  const length = p.end - p.start;
+  const valid =
+    Number.isFinite(length) &&
+    p.start >= 0 &&
+    length >= 1 &&
+    length <= 60 &&
+    (!p.source || (!!duration && p.end <= duration + 0.001));
+  const error = (e: unknown) => say(e instanceof Error ? e.message : 'Please retry.');
+  function clear() {
+    generation.current++;
+    const v = player.current;
+    if (v) {
+      URL.revokeObjectURL(v.src);
+      v.removeAttribute('src');
+      v.load();
+    }
+    if (file.current) file.current.value = '';
+    limit(0);
+    seek(0);
+    load(false);
+  }
+  function open(project: Project) {
+    clear();
+    set(project);
+    confirmRights(false);
+    say(project.source ? 'Reselect the original clip and check your trim.' : 'Draft ready.');
+  }
+  function lock() {
+    controller.current?.abort();
+    store(null);
+    open(initial());
+    say('Workspace locked. Unsaved changes cleared.');
+  }
+  useEffect(() => {
+    const touch = () => {
+      last.current = Date.now();
+    };
+    touch();
+    const id = setInterval(() => {
+      if (vault && Date.now() - last.current >= 900000) lock();
+    }, 5000);
+    window.addEventListener('pointerdown', touch);
+    window.addEventListener('keydown', touch);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener('pointerdown', touch);
+      window.removeEventListener('keydown', touch);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vault]);
+  useEffect(
+    () => () => {
+      controller.current?.abort();
+      generation.current++;
+      if (player.current) URL.revokeObjectURL(player.current.src);
+    },
+    [],
+  );
+  useEffect(() => {
+    if (!busy && valid && canvas.current) {
+      const v = player.current;
+      if (v && duration) v.currentTime = Math.min(p.start + time, p.end - 0.01);
+      draw(canvas.current, p, Math.min(length, time), duration && v ? v : undefined);
+    }
+  }, [busy, p, time, duration, length, valid]);
+  async function select(f: File) {
+    const prev = p.source && !duration;
+    clear();
+    const token = generation.current;
+    load(true);
+    try {
+      await inspectFile(f);
+      if (token !== generation.current) return;
+      const v = player.current!;
+      v.src = URL.createObjectURL(f);
+      await new Promise<void>((resolve, reject) => {
+        const end = setTimeout(() => reject(Error('Video load timed out.')), 10000);
+        v.onloadeddata = () => {
+          clearTimeout(end);
+          resolve();
+        };
+        v.onerror = () => {
+          clearTimeout(end);
+          reject(Error('This browser cannot decode the clip.'));
+        };
+      });
+      if (token !== generation.current) return;
+      if (
+        !Number.isFinite(v.duration) ||
+        v.duration < 1 ||
+        v.duration > 60.05 ||
+        !v.videoWidth ||
+        !v.videoHeight ||
+        v.videoWidth * v.videoHeight > 2073600
+      )
+        throw Error('Choose a 1–60 second video up to 1080p with a readable duration.');
+      const d = Math.min(60, Math.floor(v.duration * 100) / 100);
+      limit(d);
+      patch({
+        source: true,
+        ...(prev && p.end <= d ? {} : { start: 0, end: d }),
+        ...(!prev ? { words: ['', '', ''] } : {}),
+      });
+      say('Video ready. Edit your trim and add up to three caption blocks.');
+    } catch (e) {
+      if (token === generation.current) {
+        clear();
+        patch({ source: false });
+        error(e);
+      }
+    } finally {
+      if (token === generation.current) load(false);
+    }
+  }
+  async function save(next: Project[] | null) {
+    if (!vault || saving.current) return;
+    saving.current = true;
+    try {
+      await vault.write(next);
+      if (next === null) {
+        lock();
+        say('Local workspace deleted.');
+        return;
+      }
+      store({ ...vault, projects: next });
+      say('Saved locally. Video files are never stored.');
+    } catch (e) {
+      error(e);
+    } finally {
+      saving.current = false;
+    }
+  }
+  async function play(record: boolean) {
+    if (controller.current || !valid || loading) return;
+    const ac = new AbortController();
+    controller.current = ac;
+    work(true);
+    progress(0);
+    say(record ? 'Exporting in real time. Keep this tab visible.' : 'Playing preview.');
+    const v = player.current!,
+      c = canvas.current!,
+      stream = new MediaStream();
+    let recorder: MediaRecorder | undefined, source: MediaStream | undefined;
+    const stop = () => {
+      if (document.hidden) ac.abort();
+    };
+    document.addEventListener('visibilitychange', stop);
+    try {
+      const chunks: Blob[] = [];
+      const format =
+        record && typeof MediaRecorder !== 'undefined'
+          ? [
+              'video/mp4;codecs=avc1.42E01F,mp4a.40.2',
+              'video/mp4',
+              'video/webm;codecs=vp8,opus',
+              'video/webm',
+            ].find((m) => MediaRecorder.isTypeSupported(m))
+          : undefined;
+      if (record && (!format || !c.captureStream))
+        throw Error(
+          'Recording is unavailable. Try current Chrome or download your project and captions.',
+        );
+      if (p.source) {
+        v.currentTime = p.start;
+        if (v.seeking)
+          await new Promise<void>((ok, fail) => {
+            const timer = setTimeout(() => fail(Error('Could not seek.')), 5000);
+            v.onseeked = () => {
+              clearTimeout(timer);
+              ok();
+            };
+          });
+      }
+      if (ac.signal.aborted) throw Error('Cancelled.');
+      draw(c, p, 0, p.source ? v : undefined);
+      let done: Promise<void> | undefined;
+      if (record) {
+        c.captureStream(30)
+          .getTracks()
+          .forEach((t) => stream.addTrack(t));
+        if (p.source) {
+          const cap = (v as HTMLVideoElement & { captureStream?: () => MediaStream }).captureStream;
+          if (!cap) throw Error('This browser cannot capture clip audio. Try Chrome on desktop.');
+          source = cap.call(v);
+          source.getAudioTracks().forEach((t) => stream.addTrack(t));
+        }
+        recorder = new MediaRecorder(stream, { mimeType: format, videoBitsPerSecond: 3400000 });
+        const r = recorder;
+        done = new Promise<void>((ok) => {
+          r.onstop = () => ok();
+        });
+        r.ondataavailable = (e) => {
+          if (e.data.size) chunks.push(e.data);
+        };
+        r.onerror = () => ac.abort();
+        if (p.source) await v.play();
+        r.start(500);
+      }
+      if (p.source && !record) await v.play();
+      if (ac.signal.aborted) throw Error('Stopped. No video downloaded.');
+      const start = performance.now();
+      await new Promise<void>((ok, fail) => {
+        const timer = setTimeout(
+          () => {
+            cancelAnimationFrame(frame);
+            fail(Error('Preview stalled. Check the clip and retry.'));
+          },
+          (length + 6) * 1000,
+        );
+        let frame = 0;
+        ac.signal.onabort = () => {
+          cancelAnimationFrame(frame);
+          clearTimeout(timer);
+          fail(Error('Stopped. No video downloaded.'));
+        };
+        const step = () => {
+          const t = p.source ? v.currentTime - p.start : (performance.now() - start) / 1000;
+          if (ac.signal.aborted) return ac.signal.onabort?.call(ac.signal, new Event('abort'));
+          draw(c, p, t, p.source ? v : undefined);
+          progress(Math.min(100, Math.round((100 * t) / length)));
+          if (t >= length || (p.source && v.ended)) {
+            clearTimeout(timer);
+            ok();
+          } else frame = requestAnimationFrame(step);
+        };
+        step();
+      });
+      v.pause();
+      if (recorder) {
+        recorder.stop();
+        await done;
+        const blob = new Blob(chunks, { type: recorder.mimeType });
+        if (!blob.size || ac.signal.aborted) throw Error('No recording produced. Please retry.');
+        const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
+        download(blob, 'studio-' + p.network + '.' + ext);
+        patch({
+          history: [
+            new Date().toLocaleString('en-GB') + ' · ' + p.network + ' · ' + p.ratio + ' · ' + ext,
+            ...p.history,
+          ].slice(0, 10),
+        });
+        say(
+          'Download requested. Check playback and sound before posting. Save your draft to keep this history.',
+        );
+      } else say('Preview complete.');
+    } catch (e) {
+      error(e);
+    } finally {
+      v.pause();
+      if (recorder?.state === 'recording') recorder.stop();
+      [...stream.getTracks(), ...(source?.getTracks() || [])].forEach((t) => t.stop());
+      document.removeEventListener('visibilitychange', stop);
+      controller.current = null;
+      work(false);
+      seek(0);
+    }
+  }
+  return (
+    <main className="maker">
+      <header>
+        <Link href="/">
+          MPDEE <strong>Studio</strong>
+        </Link>
+        <span>Free beta · On this device</span>
+        <a href="#privacy">Privacy &amp; help</a>
+      </header>
+      <h1>Make a short video</h1>
+      <p role="status">{status}</p>
+      <details>
+        <summary>
+          {vault ? 'Local workspace · ' + vault.name : 'Save or reopen encrypted drafts'}
+        </summary>
+        <p>
+          Up to five text projects in this browser. No cloud account or password recovery. Use a
+          unique passphrase. Clearing site data removes drafts. Locks after 15 minutes of
+          inactivity.
+        </p>
+        {vault ? (
+          <fieldset disabled={busy || loading}>
+            <button
+              onClick={() => {
+                const item = { ...p, id: p.id || crypto.randomUUID() };
+                patch({ id: item.id });
+                void save([item, ...vault.projects.filter((x) => x.id !== item.id)]);
+              }}
+            >
+              Save draft
+            </button>
+            <button onClick={lock}>Lock</button>
+            {vault.projects.map((d) => (
+              <div key={d.id}>
+                <button onClick={() => open(d)}>Open {d.title || 'Untitled'}</button>
+                <button
+                  onClick={() => {
+                    if (window.confirm('Delete this saved draft?')) {
+                      void save(vault.projects.filter((x) => x.id !== d.id));
+                      if (p.id === d.id) open(initial());
+                    }
+                  }}
+                >
+                  Delete draft
+                </button>
+              </div>
+            ))}
+            <button
+              onClick={() => {
+                if (window.confirm('Delete this workspace and all its local drafts?'))
+                  void save(null);
+              }}
+            >
+              Delete workspace
+            </button>
+          </fieldset>
+        ) : (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (saving.current) return;
+              saving.current = true;
+              const form = e.currentTarget,
+                data = new FormData(form);
+              try {
+                const a = await unlock(
+                  String(data.get('name')),
+                  String(data.get('password')),
+                  (e.nativeEvent as SubmitEvent).submitter?.id === 'new',
+                );
+                form.reset();
+                store(a);
+                say('Unlocked. Choose a draft or save your current edit.');
+              } catch (e) {
+                error(e);
+              } finally {
+                saving.current = false;
+              }
+            }}
+          >
+            <label>
+              Local name
+              <input name="name" required pattern="[a-zA-Z0-9_\-]{3,24}" autoComplete="off" />
+            </label>
+            <label>
+              Passphrase · 12 characters minimum
+              <input required type="password" name="password" minLength={12} autoComplete="off" />
+            </label>
+            <button id="new" disabled={busy}>
+              Create local workspace
+            </button>
+            <button disabled={busy}>Unlock</button>
+          </form>
+        )}
+      </details>
+      <div className="bench">
+        <section className="screen">
+          <video
+            hidden
+            ref={player}
+            playsInline
+            preload="auto"
+            onSeeked={() => {
+              if (!busy && duration && canvas.current)
+                draw(canvas.current, p, time, player.current!);
+            }}
+          />
+          <canvas ref={canvas} aria-label="Video preview with the three caption blocks" />
+          <label>
+            Cover frame · {time.toFixed(1)}s
+            <input
+              type="range"
+              disabled={busy || !valid}
+              min={0}
+              step=".05"
+              max={valid ? length : 1}
+              value={time}
+              onChange={(e) => seek(+e.target.value)}
+            />
+          </label>
+          {busy ? (
+            <>
+              <progress value={pct} max={100} />
+              <button onClick={() => controller.current?.abort()}>Cancel</button>
+            </>
+          ) : (
+            <>
+              <button disabled={!valid || loading} onClick={() => play(false)}>
+                Preview
+              </button>
+              <button
+                disabled={!valid || loading || !rights}
+                className="primary"
+                onClick={() => play(true)}
+              >
+                Export video
+              </button>
+            </>
+          )}
+          {!valid && <p>Choose a valid trim of 1–60 seconds. Reselect any missing source video.</p>}
+        </section>
+        <fieldset disabled={busy} className="controls">
+          <h2>01　Source</h2>
+          <button onClick={() => open({ ...initial(), idea: '', title: '', words: ['', '', ''] })}>
+            New draft
+          </button>
+          <label className="right">
+            <input
+              type="checkbox"
+              checked={rights}
+              onChange={(e) => {
+                confirmRights(e.target.checked);
+                if (!e.target.checked && p.source) {
+                  clear();
+                  patch({ source: false });
+                }
+              }}
+            />
+            I have the rights to use and export this content, including any audio.
+          </label>
+          <label>
+            Choose video · MP4 or WebM
+            <input
+              type="file"
+              ref={file}
+              disabled={!rights || loading}
+              accept="video/mp4,video/webm"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void select(f);
+              }}
+            />
+          </label>
+          <small>
+            1–60 seconds · 50 MiB · 1080p maximum. Chrome desktop recommended. Video stays on this
+            device.
+          </small>
+          {(p.source || loading) && (
+            <button
+              onClick={() => {
+                clear();
+                patch({ source: false, start: 0, end: 12 });
+              }}
+            >
+              {loading ? 'Cancel load' : 'Remove clip'}
+            </button>
+          )}
+          <label>
+            Idea
+            <input
+              value={p.idea}
+              maxLength={44}
+              placeholder="e.g. pack for a weekend"
+              onChange={(e) => patch({ idea: e.target.value })}
+            />
+          </label>
+          <label>
+            Story structure
+            <select value={p.kind} onChange={(e) => patch({ kind: e.target.value })}>
+              {['Tutorial', 'Before and after', 'Announcement'].map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+          <button
+            disabled={!p.idea.trim()}
+            onClick={() => patch({ title: p.idea, words: storyboard(p) })}
+          >
+            Replace captions with outline
+          </button>
+          <h2>02　Edit</h2>
+          <label>
+            Video title
+            <input
+              value={p.title}
+              maxLength={64}
+              onChange={(e) => patch({ title: e.target.value })}
+            />
+          </label>
+          <div className="pair">
+            <label>
+              Frame
+              <select
+                value={p.ratio}
+                onChange={(e) => patch({ ratio: e.target.value as Project['ratio'] })}
+              >
+                {Object.keys(formats).map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+            {p.source ? (
+              <label>
+                Crop
+                <select value={p.fit} onChange={(e) => patch({ fit: e.target.value })}>
+                  <option>Fit</option>
+                  <option>Fill</option>
+                </select>
+              </label>
+            ) : (
+              <label>
+                Motion
+                <select value={p.style} onChange={(e) => patch({ style: e.target.value })}>
+                  <option>Sunset</option>
+                  <option>Orbit</option>
+                  <option>Pulse</option>
+                </select>
+              </label>
+            )}
+          </div>
+          <label>
+            Accent
+            <input
+              type="color"
+              value={p.colour}
+              onChange={(e) => patch({ colour: e.target.value })}
+            />
+          </label>
+          <div className="pair">
+            {(['start', 'end'] as const).map((k) => (
+              <label key={k}>
+                {k === 'start' ? 'Start' : 'End'} (s)
+                <input
+                  type="number"
+                  min={0}
+                  max={duration || 60}
+                  step=".01"
+                  value={p[k]}
+                  onChange={(e) => {
+                    seek(0);
+                    patch({ [k]: Number(e.target.value) });
+                  }}
+                />
+              </label>
+            ))}
+          </div>
+          {p.words.map((w, i) => (
+            <label key={i}>
+              {['Hook', 'Key point', 'Closing line'][i]} ·{' '}
+              {valid ? ((length * i) / 3).toFixed(1) : '–'}s
+              <input
+                maxLength={64}
+                value={w}
+                onChange={(e) =>
+                  patch({ words: p.words.map((x, j) => (j === i ? e.target.value : x)) })
+                }
+              />
+            </label>
+          ))}
+          <h2>03　Prepare your post</h2>
+          <label>
+            Destination
+            <select
+              value={p.network}
+              onChange={(e) => patch({ network: e.target.value as Network })}
+            >
+              {destinations.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+          <p>
+            {p.network} · Export only. No connected account. Check the format in your social app and
+            post manually.
+          </p>
+          <label>
+            {p.network} description
+            <textarea
+              rows={4}
+              value={p.notes[p.network]}
+              maxLength={600}
+              onChange={(e) => patch({ notes: { ...p.notes, [p.network]: e.target.value } })}
+            />
+          </label>
+          <button
+            disabled={!rights || !valid || loading}
+            onClick={() => canvas.current?.toBlob((b) => b && download(b, 'cover.png'))}
+          >
+            Cover PNG
+          </button>
+          <button
+            disabled={!valid || !cues(p)}
+            onClick={() => download(new Blob([cues(p)]), 'captions.srt')}
+          >
+            Captions SRT
+          </button>
+          <button
+            onClick={() =>
+              download(new Blob([p.title + '\n\n' + p.notes[p.network]]), p.network + '.txt')
+            }
+          >
+            Post text
+          </button>
+          <button
+            onClick={() =>
+              download(
+                new Blob([JSON.stringify(p, null, 2)], { type: 'application/json' }),
+                'project.json',
+              )
+            }
+          >
+            Project JSON
+          </button>
+          <p>
+            Video export runs in real time. Trim points are approximate. Keep private material out of the source clip. Motion templates are silent. Your browser chooses MP4 or
+            WebM. Review your download before sharing.
+          </p>
+          {p.history.map((s, i) => (
+            <p key={i}>{s}</p>
+          ))}
+        </fieldset>
+      </div>
+      <footer id="privacy">
+        <h2>Private by design</h2>
+        <p>
+          Use only material you own or have permission to share. Workspace names are visible on this
+          device. Draft text is encrypted locally. Downloads are separate, unencrypted files. Delete
+          saved projects above and remove downloads separately. No cloud sign-in, social
+          connections, scheduled posts, fees or revenue sharing in this beta.
+        </p>
+        <a href="mailto:creative@mpdee.co.uk?subject=Studio%20support">Report misuse or get help</a>{' '}
+        · <Link href="/">MPDEE Creative</Link>
+      </footer>
+    </main>
+  );
+}

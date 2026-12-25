@@ -5,14 +5,14 @@ import Link from 'next/link';
 import Contact from '@/components/Contact';
 
 export const metadata: Metadata = {
-  title: 'MPDEE Creative — Good ideas. Unmistakable sound.',
+  title: 'MPDEE Creative | Free video studio and audio production',
   description:
-    'Professional audio production services specializing in radio commercial production, audio imaging, and event recording.',
+    'Turn an idea or your own video into a captioned social clip. Edit and export in your browser with MPDEE Studio, or explore our audio production services.',
   alternates: { canonical: 'https://mpdee-creative.co.uk/' },
   openGraph: {
-    title: 'MPDEE Creative — Good ideas. Unmistakable sound.',
+    title: 'MPDEE Creative | Free video studio and audio production',
     description:
-      'Professional audio production services specializing in radio commercial production, audio imaging, and event recording.',
+      'Turn an idea or your own video into a captioned social clip. Edit and export in your browser with MPDEE Studio, or explore our audio production services.',
     type: 'website',
     url: 'https://mpdee-creative.co.uk',
     siteName: 'MPDEE Creative',
@@ -125,101 +125,22 @@ export default function Home() {
     <Layout>
       <section className="hero container" aria-labelledby="hero-title">
         <div className="hero-copy">
-          <div className="eyebrow hero-eyebrow">
-            <span className="status-dot" /> Audio production
-          </div>
-          <h1 id="hero-title">
-            Good ideas.
-            <br />
-            Unmistakable
-            <br />
-            <span className="marker-word">
-              sound.
-              <svg viewBox="0 0 340 24" aria-hidden="true">
-                <path
-                  d="M5 16Q120 1 332 10M12 21Q150 12 312 19"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="7"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </span>
-          </h1>
-          <p className="hero-description">
-            Radio commercial production, audio imaging and event recording.
-            Script, voice, sound and a finished mix.
-          </p>
-          <div className="hero-actions">
-            <Link className="button button-dark" href="/#contact">
-              Send a brief <Arrow />
-            </Link>
-            <Link className="text-link" href="/#services">
-              The services <Arrow diagonal={false} />
-            </Link>
-          </div>
-          <div className="hero-note">
-            <span className="tiny-cross">+</span>
-            creative@mpdee.co.uk
-          </div>
+          <div className="eyebrow hero-eyebrow"><span className="status-dot" /> MPDEE Studio · Free beta</div>
+          <h1 id="hero-title">One idea.<br/>Three shapes.<br/><span style={{color:'#255adb'}}>Your video.</span></h1>
+          <p className="hero-description">Start with a few lines or bring your own clip. Trim it, add captions and make a version for each feed, right in your browser.</p>
+          <div className="hero-actions"><Link className="button button-dark" href="/create">Create a video <Arrow /></Link><Link className="text-link" href="/excel">Free Excel lessons</Link></div>
+          <p className="hero-note">No sign-up · Up to 60 seconds · Manual posting</p>
         </div>
-        <div
-          className="hero-art"
-          aria-label="Studio graphic with a vinyl disc, tape reels, a waveform and track labels"
-        >
-          <div className="art-grid" />
-          <div className="vinyl" aria-hidden="true">
-            <div className="vinyl-label">
-              MPDEE
-              <small>CREATIVE</small>
-              <span className="vinyl-hole" />
-            </div>
-          </div>
-          <div className="reel-arm" aria-hidden="true">
-            <span className="reel" />
-            <span className="reel" />
-          </div>
-          <div className="desk-card">
-            <div className="desk-bar">
-              <span />
-              <span />
-              <span />
-              <small>SESSION</small>
-            </div>
-            <svg className="waveform" viewBox="0 0 360 70" aria-hidden="true">
-              {Array.from({ length: 48 }, (_, index) => {
-                const height = 12 + ((index * 17) % 46);
-                const accent = index % 7 === 0 || index % 5 === 0;
-                return (
-                  <rect
-                    key={index}
-                    className={accent ? 'wave-accent' : undefined}
-                    x={8 + index * 7.3}
-                    y={62 - height}
-                    width="3.2"
-                    height={height}
-                    rx="1.2"
-                    fill="currentColor"
-                  />
-                );
-              })}
-            </svg>
-            <ul className="track-list">
-              <li>
-                <span>01</span> Voice
-              </li>
-              <li>
-                <span>02</span> Music bed
-              </li>
-              <li>
-                <span>03</span> Mix
-              </li>
-            </ul>
-          </div>
-          <span className="art-coordinate" aria-hidden="true">
-            WAVEFORM / VINYL
-          </span>
+        <div className="cutArt" aria-hidden="true">
+          <div className="cutHead">MPDEE <strong>Studio</strong><span>9 : 16</span></div>
+          <div className="cutPoster"><small>FIELD NOTES　 /　 01</small><div className="cutSun" /><div className="cutHill" /><b>Chase the<br/>last light.</b><span>Film at golden hour</span></div>
+          <div className="cutTrack"><span>▶　00:06</span><i/><small>00:12</small></div>
         </div>
+      </section>
+      <section className="container cutSteps" id="creator-guide" aria-label="How the video editor works">
+        <div><small>01 / START</small><h2>Write the hook</h2><p>Plan a three-scene story or choose an MP4 or WebM that you own. Files stay on this device.</p></div>
+        <div><small>02 / EDIT</small><h2>Find the frame</h2><p>Try vertical, square or landscape. Adjust the trim and edit the words viewers see with the sound off.</p></div>
+        <div><small>03 / EXPORT</small><h2>Take it to your feed</h2><p>Download a video, cover and captions. Publish from your own social apps. Cloud accounts and automatic posting are unavailable in this beta.</p></div>
       </section>
 
       <section
@@ -318,10 +239,10 @@ export default function Home() {
               Email for project files <Arrow />
             </a>
           </div>
-          <aside className="clients-aside">
+          <div className="clients-aside">
             <span className="eyebrow">Looking for your audio?</span>
             <p>Include the project name and the files you need.</p>
-          </aside>
+          </div>
         </div>
       </section>
 

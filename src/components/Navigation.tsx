@@ -12,8 +12,9 @@ declare global {
 }
 
 const navigation = [
-  { label: 'Services', href: '/#services' },
-  { label: 'Process', href: '/#process' },
+  { label: 'Video studio', href: '/create' },
+  { label: 'Audio services', href: '/#services' },
+  { label: 'Excel', href: '/excel' },
   { label: 'Clients', href: '/#clients' },
   { label: 'Contact', href: '/#contact' },
 ];
