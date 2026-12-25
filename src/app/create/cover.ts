@@ -7,7 +7,7 @@ export function coverTimes(p: Project) {
 }
 
 // Decode the actual export. Never seek in the original upload or send a URL to a server.
-export async function coverFrame(clip: File, p: Project, index: number, signal: AbortSignal) {
+export async function coverFrame(clip: File, p: Project, index: number, signal: AbortSignal, selected?:number) {
   if (signal.aborted || ![0,1,2].includes(index) || !clip.size || clip.size > 64*1048576)
     throw Error('Cover unavailable');
   const video = document.createElement('video');
@@ -38,7 +38,8 @@ export async function coverFrame(clip: File, p: Project, index: number, signal: 
     await ready;
     const [width,height]=formats[p.ratio];
     if(video.videoWidth!==width || video.videoHeight!==height || signal.aborted) throw Error('Unexpected frame size');
-    const seconds=coverTimes(p)[index];
+    const seconds=selected??coverTimes(p)[index];
+    if(!Number.isFinite(seconds)||seconds<0||seconds>=p.end-p.start)throw Error('Invalid cover selection');
     const seek=event('seeked');
     video.currentTime=seconds;
     await seek;

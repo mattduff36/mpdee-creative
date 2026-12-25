@@ -8,7 +8,7 @@ const checks: Record<Network, string> = {
   Facebook: 'Confirm the Page, Reel audience and caption.',
   TikTok: 'Review cover, AI label, permissions and caption.',
 };
-export default function Planner({ p, clip }: { p: Project; clip: File | null }) {
+export default function Planner({ p, clip, track }: { p: Project; clip: File | null; track?: {srt:string; times:number[]} }) {
   const [chosen, select] = useState<Network[]>([]),
     [message, say] = useState(''),
     [busy, work] = useState(false);
@@ -31,13 +31,13 @@ export default function Planner({ p, clip }: { p: Project; clip: File | null }) 
     setDisclosure('Review required');
   }, [clip,p.notes,p.title]);
   // Clip identity already binds all rendered fields. Avoid decoding again on copy edits.
-  const timesKey = JSON.stringify([p.words, p.start, p.end, p.idea, p.style, p.ratio, p.source]);
+  const timesKey = JSON.stringify([p.words, p.start, p.end, p.idea, p.style, p.ratio, p.source, track?.times]);
   useEffect(() => {
     setPreview(null);
     if (!clip) return;
     const controller = new AbortController();
     let url: string | undefined;
-    coverFrame(clip, p, frame, controller.signal).then(({image,seconds}) => {
+    coverFrame(clip, p, frame, controller.signal, track?.times[frame]).then(({image,seconds}) => {
       if (controller.signal.aborted) return;
       url = URL.createObjectURL(image);
       setPreview({file:clip,index:frame,image,url,seconds});
@@ -64,7 +64,7 @@ export default function Planner({ p, clip }: { p: Project; clip: File | null }) 
       const video = clip.name.endsWith('.mp4') ? 'video.mp4' : 'video.webm';
       const files: Record<string, Uint8Array> = {
         [video]: new Uint8Array(await clip.arrayBuffer()),
-        'captions.srt': strToU8(cues(p)),
+        'captions.srt': strToU8(track?.srt ?? cues(p)),
       };
       if (cover?.image) files['cover.jpg'] = new Uint8Array(await cover.image.arrayBuffer());
       const guidance = [

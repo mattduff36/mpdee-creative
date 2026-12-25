@@ -1,0 +1,23 @@
+.storyMaker{--ink:#112b30;--line:#cad8d5;max-width:1100px;margin:auto;padding:22px clamp(14px,4vw,52px) 90px;color:var(--ink);background:#f6f8f6;font:16px/1.52 system-ui;overflow-wrap:anywhere}
+.storyMaker *{box-sizing:border-box;min-width:0}
+.storyMaker header{padding:6px 0 14px;border-bottom:1px solid var(--line)}
+.storyMaker a{color:#154b59;font-weight:700;text-decoration:underline}
+.storyMaker h1{font:clamp(35px,5vw,60px)/1 Georgia,serif;margin:28px 0 14px}
+.storyMaker p{margin:10px 0}
+.storyMaker .filmDesk{display:grid;grid-template-columns:38% 1fr;align-items:start;gap:clamp(14px,4vw,42px);margin-top:24px}
+.storyMaker section,.storyMaker fieldset{margin:0 0 22px;padding:18px;background:white;border:1px solid var(--line);border-radius:16px}
+.storyMaker section{position:sticky;top:8px}
+.storyMaker video,.storyMaker canvas{display:block;max-height:49vh;margin:0 auto;width:auto;max-width:100%;height:auto;aspect-ratio:9/16;background:#10272c;border-radius:9px}
+.storyMaker legend{padding:4px 10px;background:var(--ink);color:white;border-radius:6px;font-weight:650}
+.storyMaker label,.storyMaker summary{display:block;font-weight:600;margin:12px 0}
+.storyMaker summary{cursor:pointer;color:#204e75;text-decoration:underline}
+.storyMaker input:not([type=checkbox]),.storyMaker select,.storyMaker textarea,.storyMaker button{display:block;border:1px solid #839e9b;border-radius:9px;font:inherit;font-weight:400;padding:10px;width:100%;min-height:46px;background:#fff;color:var(--ink);margin:6px 0 10px}
+.storyMaker input[type=checkbox]{width:20px;height:20px;vertical-align:middle}
+.storyMaker input[type=file]{font-size:14px;overflow:hidden}
+.storyMaker button{cursor:pointer;font-weight:650;background:#e8f2ee;border-color:#9dbab2}
+.storyMaker .recordStory{background:#134b41;color:white}
+.storyMaker button:disabled{background:#edf0ef;color:#506465;cursor:default}
+.storyMaker :focus-visible{outline:3px solid #2363b0;outline-offset:2px}
+.storyMaker .sceneTimes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.storyMaker [role=alert]{color:#952713;font-weight:bold}
+@media(max-width:740px){.storyMaker .filmDesk{display:block}.storyMaker section{position:static}.storyMaker fieldset{padding:12px}.storyMaker canvas{max-height:38vh}}

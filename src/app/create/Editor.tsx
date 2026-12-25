@@ -574,6 +574,7 @@ export default function Editor({
       <h1 tabIndex={-1} ref={heading}>
         {guided ? 'Make your first video' : 'Make a short video'}
       </h1>
+      <p><a href="/create/story" target="_blank" rel="noopener noreferrer">Make a longer story with timed captions and narration (new tab)</a></p>
       {guided ? (
         <p className="firstIntro">
           Edit the example, then preview or download. Free, silent and made on this device. No
