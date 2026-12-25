@@ -1,3 +1,4 @@
+import { instants } from './planClock';
 import { Pool } from 'pg';
 import { createHash, createCipheriv, createDecipheriv, randomBytes, createHmac } from 'node:crypto';
 import { z } from 'zod';
@@ -31,6 +32,34 @@ const names: Record<string, string> = {
   facebook: 'Facebook',
   tiktok: 'TikTok',
 };
+const schedule = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('list') }).strict(),
+  z.object({ action: z.enum(['cancel', 'forget']), id: z.string().uuid() }).strict(),
+  z
+    .object({
+      action: z.literal('plan'),
+      project: z.string().uuid(),
+      revision: z.number().int().positive(),
+      zone: z.string().min(1).max(80),
+      local: z.string().length(16),
+      utc: z.number().int().positive(),
+      ack: z.literal('plan-only'),
+      targets: z
+        .array(
+          z
+            .object({
+              service: z.enum(['facebook', 'instagram', 'youtube', 'tiktok']),
+              channel: id.nullable(),
+              name: z.string().max(220),
+              text: z.string().trim().min(1).max(600),
+            })
+            .strict(),
+        )
+        .min(1)
+        .max(4),
+    })
+    .strict(),
+]);
 const reply = (value: object, status = 200) =>
   Response.json(value, { status, headers: { 'cache-control': 'private, no-store' } });
 export function distribution(db: Pool, secret: string, request: typeof fetch = fetch) {
@@ -213,6 +242,155 @@ export function distribution(db: Pool, secret: string, request: typeof fetch = f
           ids,
         )
       ).rows[0];
+      if (op === 'calendar') {
+        const bytes = Number(r.headers.get('content-length'));
+        if (
+          r.headers.get('content-type') !== 'application/json' ||
+          !Number.isInteger(bytes) ||
+          bytes <= 0 ||
+          bytes > 16384
+        )
+          return reply({}, 400);
+        const parsed = schedule.safeParse(await r.json().catch(() => null));
+        if (!parsed.success) return reply({}, 400);
+        const p = parsed.data;
+        const connection = link ? read(link.sealed, aad) : null;
+        const choices: Channel[] = connection?.channels || [];
+        const org = connection ? hash(connection.org) : null;
+        if (p.action === 'cancel' || p.action === 'forget') {
+          const q =
+            p.action === 'cancel'
+              ? 'update creator_intent set cancelled=coalesce(cancelled,now()) where id=$1 and owner_id=$2'
+              : 'delete from creator_intent where id=$1 and owner_id=$2 and cancelled is not null';
+          if (!(await db.query(q, [p.id, actor])).rowCount) return reply({}, 404);
+        }
+        if (p.action === 'plan') {
+          if (
+            !instants(p.local, p.zone).includes(p.utc) ||
+            p.utc <= Date.now() ||
+            p.utc > Date.now() + 366 * 86400000
+          )
+            return reply({}, 400);
+          if (new Set(p.targets.map((t) => t.service)).size !== p.targets.length)
+            return reply({}, 400);
+          for (const t of p.targets) {
+            if (
+              t.channel
+                ? !choices.some(
+                    (c) => c.id === t.channel && c.service === t.service && c.name === t.name,
+                  )
+                : t.name !== 'Manual'
+            )
+              return reply({}, 409);
+          }
+          const client = await db.connect();
+          try {
+            await client.query('begin');
+            await client.query('select id from creator_user where id=$1 for update', [actor]);
+            const row = (
+              await client.query(
+                'select data from creator_project where id=$1 and owner_id=$2 and revision=$3 for share',
+                [p.project, actor, p.revision],
+              )
+            ).rows[0];
+            if (!row || !row.data.title?.trim()) {
+              await client.query('rollback');
+              return reply({}, 409);
+            }
+            if (
+              p.targets.some((t) => t.channel) &&
+              !(
+                await client.query(
+                  'select 1 from creator_link where owner_id=$1 and session_id=$2 and sealed=$3 and expires>now() for share',
+                  [actor, sid, link.sealed],
+                )
+              ).rowCount
+            ) {
+              await client.query('rollback');
+              return reply({}, 409);
+            }
+            const payload = {
+              title: row.data.title,
+              zone: p.zone,
+              local: p.local,
+              targets: p.targets,
+              org: p.targets.some((t) => t.channel) ? org : null,
+            };
+            const fingerprint = hash(
+              JSON.stringify([
+                actor,
+                p.project,
+                p.utc,
+                payload.org,
+                [...p.targets].sort((a, b) => a.service.localeCompare(b.service)),
+                payload.title,
+              ]),
+            );
+            const rows = (
+              await client.query(
+                'select due,payload,cancelled,fingerprint from creator_intent where owner_id=$1',
+                [actor],
+              )
+            ).rows;
+            const existing = rows.find((r) => r.fingerprint === fingerprint);
+            if (
+              existing?.cancelled ||
+              (!existing &&
+                (rows.length >= 20 ||
+                  rows.some(
+                    (r) =>
+                      !r.cancelled &&
+                      r.due.getTime() === p.utc &&
+                      p.targets.some((t) =>
+                        r.payload.targets.some(
+                          (x: { channel: string | null; service: string }) =>
+                            x.channel === t.channel && x.service === t.service,
+                        ),
+                      ),
+                  )))
+            ) {
+              await client.query('rollback');
+              return reply({}, 409);
+            }
+            if (!existing)
+              await client.query(
+                'insert into creator_intent(id,owner_id,project,revision,due,payload,fingerprint) values(gen_random_uuid(),$1,$2,$3,$4,$5,$6)',
+                [actor, p.project, p.revision, new Date(p.utc), payload, fingerprint],
+              );
+            await client.query('commit');
+          } catch (e) {
+            await client.query('rollback');
+            throw e;
+          } finally {
+            client.release();
+          }
+        }
+        const items = (
+          await db.query(
+            'select id,project,revision,due,payload,cancelled from creator_intent where owner_id=$1 order by due limit 20',
+            [actor],
+          )
+        ).rows;
+        return reply({
+          choices,
+          items: items.map((r) => ({
+            ...r,
+            payload: {
+              ...r.payload,
+              org: undefined,
+              targets: r.payload.targets.map((t: Channel & { channel: string | null }) => ({
+                ...t,
+                linked:
+                  !!t.channel &&
+                  org === r.payload.org &&
+                  choices.some(
+                    (c) => c.id === t.channel && c.name === t.name && c.service === t.service,
+                  ),
+              })),
+            },
+          })),
+        });
+      }
       if (op === 'status') {
         const recent = await db.query(
           'select channel,result,receipt,created from creator_delivery where owner_id=$1 order by created desc limit 40',

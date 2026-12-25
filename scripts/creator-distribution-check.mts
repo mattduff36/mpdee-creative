@@ -5,7 +5,10 @@ import { creatorService } from '../src/lib/creator.ts';
 import { registerHooks } from 'node:module';
 registerHooks({
   resolve(specifier, context, next) {
-    return next(specifier === './creatorClient' ? './creatorClient.ts' : specifier, context);
+    return next(
+      ['./creatorClient', './planClock'].includes(specifier) ? specifier + '.ts' : specifier,
+      context,
+    );
   },
 });
 const { distribution } = await import('../src/lib/creatorDistribution.ts');
@@ -157,6 +160,46 @@ try {
       },
     },
   ]);
+  const { instants } = await import('../src/lib/planClock.ts');
+  assert.deepEqual(instants('2027-03-28T01:30', 'Europe/London'), []);
+  assert.deepEqual(instants('2027-10-31T01:30', 'Europe/London'), [
+    Date.parse('2027-10-31T00:30Z'),
+    Date.parse('2027-10-31T01:30Z'),
+  ]);
+  assert.deepEqual(instants('2027-02-01T05:45', 'Asia/Kathmandu'), [
+    Date.parse('2027-02-01T00:00Z'),
+  ]);
+  const calendar = (v: object) => call('/buffer', JSON.stringify(v), { 'x-action': 'calendar' });
+  const local = new Date(Date.now() + 86400000).toISOString().slice(0, 16);
+  const plan = {
+    action: 'plan',
+    project,
+    revision: 1,
+    zone: 'UTC',
+    local,
+    utc: Date.parse(local + 'Z'),
+    targets: [
+      { service: 'facebook', channel: 'facebook', name: 'facebook tester', text: 'Test copy' },
+      { service: 'youtube', channel: null, name: 'Manual', text: 'More copy' },
+    ],
+    ack: 'plan-only',
+  };
+  const both = await Promise.all([
+    calendar(plan),
+    calendar({ ...plan, targets: [...plan.targets].reverse() }),
+  ]);
+  for (const b of both) assert.equal(b.status, 200);
+  const saved = await both[0].json();
+  assert.equal(saved.items.length, 1);
+  assert(!JSON.stringify(saved).includes(token));
+  const id = saved.items[0].id;
+  assert.equal((await both[1].json()).items[0].id, id);
+  assert.equal(
+    (await calendar({ ...plan, targets: [{ ...plan.targets[0], text: 'Collision' }] })).status,
+    409,
+  );
+  assert.equal((await (await auth({ op: 'export', actor })).json()).plans.length, 1);
+  assert.equal(attempts, 0);
   const payload = Buffer.alloc(250);
   payload.write('ftyp', 4);
   const draft = (targets: string[], id = project) =>
@@ -195,6 +238,15 @@ try {
   assert.equal(await end((await begin()) + '&code=example'), '/create?buffer=connected');
   assert.deepEqual((await (await social('status')).json()).history, []);
   assert.equal((await draft(['facebook'])).status, 409);
+  assert.deepEqual((await (await calendar({ action: 'list' })).json()).items, []);
+  assert.equal((await calendar({ action: 'cancel', id })).status, 404);
+  assert.equal((await calendar(plan)).status, 409);
+  assert.equal((await calendar({ ...plan, ack: 'schedule' })).status, 400);
+  assert.equal((await calendar({ ...plan, utc: plan.utc + 1 })).status, 400);
+  assert.equal(
+    (await calendar({ ...plan, targets: [{ ...plan.targets[0], name: 'other' }] })).status,
+    409,
+  );
   const other = randomUUID();
   await db.query(
     'insert into creator_project(id,owner_id,data) select $1,$2,data from creator_project where id=$3',
@@ -222,6 +274,16 @@ try {
   ({ cookie, actor, token } = first);
   assert.equal(attempts, 5);
   await social('disconnect');
+  assert.equal(
+    (await (await calendar({ action: 'list' })).json()).items[0].payload.targets[0].linked,
+    false,
+  );
+  assert.equal((await calendar({ action: 'cancel', id })).status, 200);
+  assert.equal((await calendar({ action: 'cancel', id })).status, 200);
+  assert.equal((await calendar({ action: 'forget', id })).status, 200);
+  console.log(
+    'PASS calendar concurrency, conflict, disconnect, export, cross-tenant, consent, timezone, account, cancel and forget',
+  );
   assert.equal((await (await social('status')).json()).history.length, 4);
   assert.equal((await (await social('status')).json()).connected, false);
   await auth({ op: 'delete', actor });

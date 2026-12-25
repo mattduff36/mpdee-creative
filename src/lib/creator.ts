@@ -490,6 +490,12 @@ export function creatorService(
       projects: saved.rows,
       ...(body?.op === 'export'
         ? {
+            plans: (
+              await pool.query(
+                'select id,project,revision,due,payload,created,cancelled from creator_intent where owner_id=$1 order by due',
+                [who],
+              )
+            ).rows,
             deliveries: (
               await pool.query(
                 'select channel,result,receipt,created from creator_delivery where owner_id=$1',

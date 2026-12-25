@@ -471,6 +471,10 @@ export default function Editor() {
           blocked={busy || loading || deviceBusy}
           open={open}
           tag={(id) => patch({ id })}
+          apply={(notes) => {
+            patch({ notes: { ...p.notes, ...notes } });
+            say('Plan copy applied. Review and save online to update the draft.');
+          }}
           onAccount={setOnline}
         />
       )}

@@ -1,4 +1,5 @@
 'use client';
+import Calendar from './Calendar';
 import Journal, { type Entry } from './Journal';
 import Destinations from './Destinations';
 import { useRef, useState, useEffect } from 'react';
@@ -15,9 +16,11 @@ export default function Cloud({
   draft,
   blocked,
   open,
+  apply,
   onAccount,
   tag,
 }: {
+  apply: (notes: Partial<Project['notes']>) => void;
   tag: (id: string) => void;
   draft: Project;
   blocked: boolean;
@@ -375,7 +378,11 @@ export default function Cloud({
                 </button>
                 <button
                   onClick={() => {
-                    if (window.confirm('Delete this online project and its publication journal?'))
+                    if (
+                      window.confirm(
+                        'Delete this online project, private plans and publication journal?',
+                      )
+                    )
                       void act('remove', d);
                   }}
                 >
@@ -397,6 +404,7 @@ export default function Cloud({
                 receipts.
               </p>
             )}
+            <Calendar actor={state.actor} project={selected} apply={apply} />
             <Destinations actor={state.actor} project={selected} draft={draft} />
             <button onClick={() => act('backup')}>Add backup passkey</button>
             <button onClick={() => act('export')}>Export account</button>

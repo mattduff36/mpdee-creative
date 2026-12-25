@@ -61,6 +61,14 @@ export default function Privacy() {
         lasts up to one day. Expired records are cleaned during subsequent use. We do not sell your
         projects or use them to train models.
       </p>
+      <h2>Private calendar</h2>
+      <p>
+        Save up to 20 text plans per account, including cancelled items. We store the project, time
+        zone, proposed time, post copy and chosen destination identifiers and names. Plans do not
+        authorise scheduling or publication. Export account includes these records. Cancel then
+        forget a plan to delete it, or delete its project. Downloaded calendar files contain the
+        title and time. Remove them separately.
+      </p>
       <h2>Publication journals</h2>
       <p>
         Each online project can store eight entries with native post addresses, dates, manual

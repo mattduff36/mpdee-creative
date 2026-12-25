@@ -52,6 +52,14 @@ try {
  revision integer not null default 1, data jsonb not null check(octet_length(data::text)<=16384),
  updated timestamptz not null default now());
  alter table creator_project add column if not exists journal jsonb not null default '[]'::jsonb check(jsonb_typeof(journal)='array' and jsonb_array_length(journal)<=8 and octet_length(journal::text)<=16384);
+ create table if not exists creator_intent(
+ id uuid primary key, owner_id text not null references creator_user(id) on delete cascade,
+ project uuid not null references creator_project(id) on delete cascade,
+ revision integer not null, fingerprint text not null, due timestamptz not null,
+ payload jsonb not null check(octet_length(payload::text)<=16384),
+ created timestamptz not null default now(), cancelled timestamptz,
+ unique(owner_id,fingerprint));
+ create index if not exists creator_intent_due on creator_intent(owner_id,due);
  create index if not exists creator_project_by_owner on creator_project(owner_id);
  create table if not exists creator_budget(
  key text primary key, expires timestamptz not null, hits integer not null);
