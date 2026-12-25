@@ -200,3 +200,26 @@
 .maker .calendar article{border-left:4px solid #3047a4;background:#f0f4ff;border-radius:10px;padding:14px}
 .maker .calendar p{white-space:pre-wrap;color:#21304c;line-height:1.45;margin:8px 0}
 .maker .calendar select,.maker .calendar input,.maker .calendar textarea{min-width:0;max-width:100%}
+
+.firstRun .firstIntro {margin:10px 0 24px}
+.firstRun .firstCopy {padding:22px;background:#f4f7ff}
+.firstCopy legend {font-size:22px;font-weight:750;color:#183f99}
+.firstCopy label span {float:right;font-size:14px;color:#405776;font-variant-numeric:tabular-nums}
+.firstCopy p {margin:4px 0 14px}
+.firstRun .screen {position:static}
+.firstRun .screen canvas {max-height:32vh}
+.firstRun .screen h2 {font-size:19px;margin:4px 0 10px;color:white}
+.firstRun .screen p {margin:8px 0}
+.firstRun .screen [role=status] {color:#102a5b}
+.firstRun .firstCheck {text-align:left;cursor:pointer;min-height:44px;padding:8px;background:#173353;border-radius:12px}
+.firstNext {padding:12px 0 18px;border-bottom:1px solid #d7ddeb}
+.firstNext button {background:#204ec3;color:white}
+.firstNext button:hover {background:#193683}
+.firstRun button:focus-visible,.firstCheck input:focus-visible {outline-offset:3px;outline:3px solid #497ff7}
+@media(max-width:760px){.firstRun .screen {margin-top:16px}.firstRun .firstCopy {padding:14px}.firstRun .screen button {width:100%;margin-right:0}}
+
+.firstRun .firstScenes {display:flex;gap:6px}
+.firstRun .firstScenes button {flex:1;margin:0;padding:8px 4px;color:#fff;background:#18345c;border:1px solid #839ebe}
+.firstRun .firstScenes button[aria-pressed=true] {background:#e1ebff;color:#102856}
+.firstRun .firstPreview {width:100%;margin:10px 0}
+.firstRun .screen canvas {scroll-margin-top:10px}

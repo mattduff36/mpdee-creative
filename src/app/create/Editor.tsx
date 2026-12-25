@@ -1,4 +1,5 @@
 'use client';
+import { sample, Starter } from './Starter';
 import Planner from './Planner';
 import { candidates, makeRecorder, container } from './recording';
 import Brief from './Brief';
@@ -22,7 +23,25 @@ import {
   Network,
 } from './local';
 type Vault = Awaited<ReturnType<typeof unlock>>;
-export default function Editor() {
+export default function Editor({ starter = false }: { starter?: boolean }) {
+  const [guided, guide] = useState(starter);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (starter && !location.hash) window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [starter]);
+  function advance(upload: boolean) {
+    guide(false);
+    say(
+      upload
+        ? 'Confirm your rights, then choose a file. Your captions are still here.'
+        : 'Your edits are here. Save a draft above the preview or prepare your post below the editing tools.',
+    );
+    requestAnimationFrame(() => {
+      const target = upload ? document.getElementById('sourceHeading') : heading.current;
+      target?.focus();
+      target?.scrollIntoView({ block: 'start' });
+    });
+  }
   const [support, detect] = useState<string | null>(null);
   const audioGraph = useRef<{ ctx: AudioContext; node: MediaElementAudioSourceNode } | null>(null);
   const [voice, attach] = useState<File | null>(null);
@@ -35,9 +54,9 @@ export default function Editor() {
     [clip, rememberClip] = useState<File>(),
     [still, showStill] = useState<{ file: File; bitmap: ImageBitmap }>();
   useEffect(() => () => still?.bitmap.close(), [still]);
-  const [p, set] = useState(initial),
+  const [p, set] = useState(starter ? sample : initial),
     [vault, store] = useState<Vault | null>(null),
-    [status, say] = useState('Try the sample or start a new draft.'),
+    [status, say] = useState(starter ? '' : 'Try the sample or start a new draft.'),
     [busy, work] = useState(false),
     [pct, progress] = useState(0),
     [rights, confirmRights] = useState(false),
@@ -256,6 +275,7 @@ export default function Editor() {
     if (controller.current || !valid || loading) return;
     const ac = new AbortController();
     controller.current = ac;
+    if (guided) canvas.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
     work(true);
     progress(0);
     say(record ? 'Exporting in real time. Keep this tab visible.' : 'Playing preview.');
@@ -454,126 +474,162 @@ export default function Editor() {
       seek(0);
     }
   }
+  const incomplete = guided && [p.title, ...p.words].some((w) => !w.trim());
+  const done = rights && rendered?.key === renderKey;
   return (
-    <main className="maker">
+    <main className={guided ? 'maker firstRun' : 'maker'}>
       <header>
         <Link href="/">
           MPDEE <strong>Studio</strong>
         </Link>
-        <span>Free beta · Local rendering</span>
+        <span>Free beta · Made on your device</span>
         <a href="#privacy">Privacy &amp; help</a>
       </header>
-      <h1>Make a short video</h1>
-      <p role="status">{status}</p>
-      {!vault && (
-        <Cloud
-          draft={p}
-          blocked={busy || loading || deviceBusy}
-          open={open}
-          tag={(id) => patch({ id })}
-          apply={(notes) => {
-            patch({ notes: { ...p.notes, ...notes } });
-            say('Plan copy applied. Review and save online to update the draft.');
-          }}
-          onAccount={setOnline}
-        />
-      )}
-      <Library
-        take={{ draft: p, assets: { video: clip, image: still?.file, voice: voice || undefined } }}
-        actor={online}
-        restore={restore}
-        rights={rights}
-        disabled={busy || loading}
-        working={working}
-      />
-      {!online && (
-        <details>
-          <summary>
-            {vault ? 'Local workspace · ' + vault.name : 'Save or reopen encrypted drafts'}
-          </summary>
-          <p>
-            Up to five text projects in this browser. Local passphrases cannot be recovered. Use a
-            unique passphrase. Clearing site data removes drafts. Locks after 15 minutes of
-            inactivity.
-          </p>
-          {vault ? (
-            <fieldset disabled={busy || loading}>
-              <button
-                onClick={() => {
-                  const item = { ...p, id: p.id || crypto.randomUUID() };
-                  patch({ id: item.id });
-                  void save([item, ...vault.projects.filter((x) => x.id !== item.id)]);
-                }}
-              >
-                Save draft
-              </button>
-              <button onClick={lock}>Lock</button>
-              {vault.projects.map((d) => (
-                <div key={d.id}>
-                  <button onClick={() => open(d)}>Open {d.title || 'Untitled'}</button>
+      <h1 tabIndex={-1} ref={heading}>
+        {guided ? 'Make your first video' : 'Make a short video'}
+      </h1>
+      {guided ? (
+        <p className="firstIntro">
+          Edit the example, then preview or download. Free, silent and made on this device. No
+          sign-in or fees.
+        </p>
+      ) : (
+        <>
+          <p role="status">{status}</p>
+          {!vault && (
+            <Cloud
+              draft={p}
+              blocked={busy || loading || deviceBusy}
+              open={open}
+              tag={(id) => patch({ id })}
+              apply={(notes) => {
+                patch({ notes: { ...p.notes, ...notes } });
+                say('Plan copy applied. Review and save online to update the draft.');
+              }}
+              onAccount={setOnline}
+            />
+          )}
+          <Library
+            take={{
+              draft: p,
+              assets: { video: clip, image: still?.file, voice: voice || undefined },
+            }}
+            actor={online}
+            restore={restore}
+            rights={rights}
+            disabled={busy || loading}
+            working={working}
+          />
+          {!online && (
+            <details>
+              <summary>
+                {vault ? 'Local workspace · ' + vault.name : 'Save or reopen encrypted drafts'}
+              </summary>
+              <p>
+                Up to five text projects in this browser. Local passphrases cannot be recovered. Use
+                a unique passphrase. Clearing site data removes drafts. Locks after 15 minutes of
+                inactivity.
+              </p>
+              {vault ? (
+                <fieldset disabled={busy || loading}>
                   <button
                     onClick={() => {
-                      if (window.confirm('Delete this saved draft?')) {
-                        void save(vault.projects.filter((x) => x.id !== d.id));
-                        if (p.id === d.id) open(initial());
-                      }
+                      const item = { ...p, id: p.id || crypto.randomUUID() };
+                      patch({ id: item.id });
+                      void save([item, ...vault.projects.filter((x) => x.id !== item.id)]);
                     }}
                   >
-                    Delete draft
+                    Save draft
                   </button>
-                </div>
-              ))}
-              <button
-                onClick={() => {
-                  if (window.confirm('Delete this workspace and all its local drafts?'))
-                    void save(null);
-                }}
-              >
-                Delete workspace
-              </button>
-            </fieldset>
-          ) : (
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (saving.current) return;
-                saving.current = true;
-                const form = e.currentTarget,
-                  data = new FormData(form);
-                try {
-                  const a = await unlock(
-                    String(data.get('name')),
-                    String(data.get('password')),
-                    (e.nativeEvent as SubmitEvent).submitter?.id === 'new',
-                  );
-                  form.reset();
-                  store(a);
-                  say('Unlocked. Choose a draft or save your current edit.');
-                } catch (e) {
-                  error(e);
-                } finally {
-                  saving.current = false;
-                }
-              }}
-            >
-              <label>
-                Local name
-                <input name="name" required pattern="[a-zA-Z0-9_\-]{3,24}" autoComplete="off" />
-              </label>
-              <label>
-                Passphrase · 12 characters minimum
-                <input required type="password" name="password" minLength={12} autoComplete="off" />
-              </label>
-              <button id="new" disabled={busy}>
-                Create local workspace
-              </button>
-              <button disabled={busy}>Unlock</button>
-            </form>
+                  <button onClick={lock}>Lock</button>
+                  {vault.projects.map((d) => (
+                    <div key={d.id}>
+                      <button onClick={() => open(d)}>Open {d.title || 'Untitled'}</button>
+                      <button
+                        onClick={() => {
+                          if (window.confirm('Delete this saved draft?')) {
+                            void save(vault.projects.filter((x) => x.id !== d.id));
+                            if (p.id === d.id) open(initial());
+                          }
+                        }}
+                      >
+                        Delete draft
+                      </button>
+                    </div>
+                  ))}
+                  <button
+                    onClick={() => {
+                      if (window.confirm('Delete this workspace and all its local drafts?'))
+                        void save(null);
+                    }}
+                  >
+                    Delete workspace
+                  </button>
+                </fieldset>
+              ) : (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (saving.current) return;
+                    saving.current = true;
+                    const form = e.currentTarget,
+                      data = new FormData(form);
+                    try {
+                      const a = await unlock(
+                        String(data.get('name')),
+                        String(data.get('password')),
+                        (e.nativeEvent as SubmitEvent).submitter?.id === 'new',
+                      );
+                      form.reset();
+                      store(a);
+                      say('Unlocked. Choose a draft or save your current edit.');
+                    } catch (e) {
+                      error(e);
+                    } finally {
+                      saving.current = false;
+                    }
+                  }}
+                >
+                  <label>
+                    Local name
+                    <input name="name" required pattern="[a-zA-Z0-9_\-]{3,24}" autoComplete="off" />
+                  </label>
+                  <label>
+                    Passphrase · 12 characters minimum
+                    <input
+                      required
+                      type="password"
+                      name="password"
+                      minLength={12}
+                      autoComplete="off"
+                    />
+                  </label>
+                  <button id="new" disabled={busy}>
+                    Create local workspace
+                  </button>
+                  <button disabled={busy}>Unlock</button>
+                </form>
+              )}
+            </details>
           )}
-        </details>
+        </>
       )}
       <div className="bench">
+        {guided && (
+          <Starter
+            p={p}
+            busy={busy}
+            patch={(changes) => {
+              patch(changes);
+              const i = changes.words?.findIndex((w, j) => w !== p.words[j]) ?? -1;
+              seek(i < 0 ? 0 : i * 4 + 1);
+              say('');
+            }}
+            advance={advance}
+          />
+        )}
         <section className="screen">
+          {guided && <h2>2 · Check your video</h2>}
           <video
             hidden
             ref={player}
@@ -585,18 +641,68 @@ export default function Editor() {
             }}
           />
           <canvas ref={canvas} aria-label="Video preview with the three caption blocks" />
-          <label>
-            Cover frame · {time.toFixed(1)}s
-            <input
-              type="range"
-              disabled={busy || !valid}
-              min={0}
-              step=".05"
-              max={valid ? length : 1}
-              value={time}
-              onChange={(e) => seek(+e.target.value)}
-            />
-          </label>
+          {guided ? (
+            <>
+              <p>{p.ratio} &middot; 12 seconds &middot; Silent</p>
+              <div className="firstScenes" role="group" aria-label="Check a scene">
+                {p.words.map((w, i) => (
+                  <button
+                    key={i}
+                    disabled={busy}
+                    aria-label={'Scene ' + (i + 1) + ' - ' + w}
+                    aria-pressed={Math.floor(time / 4) === i}
+                    onClick={() => seek(i * 4 + 1)}
+                  >
+                    {['Start', 'Tip', 'Finish'][i]}
+                  </button>
+                ))}
+              </div>
+              {!busy && (
+                <button className="firstPreview" disabled={incomplete} onClick={() => play(false)}>
+                  Preview
+                </button>
+              )}
+            </>
+          ) : (
+            <label>
+              Cover frame · {time.toFixed(1)}s
+              <input
+                type="range"
+                disabled={busy || !valid}
+                min={0}
+                step=".05"
+                max={valid ? length : 1}
+                value={time}
+                onChange={(e) => seek(+e.target.value)}
+              />
+            </label>
+          )}
+          {guided && (
+            <>
+              <h2>3 · Download</h2>
+              <label className="firstCheck">
+                <input
+                  type="checkbox"
+                  checked={rights}
+                  disabled={busy}
+                  onChange={(e) => {
+                    confirmRights(e.target.checked);
+                    say('');
+                  }}
+                />
+                I have the rights to use and export this content.
+              </label>
+              <p role="status">
+                {incomplete
+                  ? 'Fill in the topic and all three lines to continue.'
+                  : !status
+                    ? rights
+                      ? 'Ready. Keep this tab visible for 12 seconds.'
+                      : 'You can use this sample. Tick the box to enable export.'
+                    : status}
+              </p>
+            </>
+          )}
           {support !== null && (
             <p aria-live="polite">
               {formats[p.ratio].join(' × ')} ·{' '}
@@ -614,11 +720,15 @@ export default function Editor() {
             </>
           ) : (
             <>
-              <button disabled={!valid || loading || deviceBusy} onClick={() => play(false)}>
-                Preview
-              </button>
+              {!guided && (
+                <button disabled={!valid || loading || deviceBusy} onClick={() => play(false)}>
+                  Preview
+                </button>
+              )}
               <button
-                disabled={!valid || loading || deviceBusy || !rights || support === ''}
+                disabled={
+                  incomplete || !valid || loading || deviceBusy || !rights || support === ''
+                }
                 className="primary"
                 onClick={() => play(true)}
               >
@@ -641,325 +751,358 @@ export default function Editor() {
           )}
           {!valid && <p>Choose a valid trim of 1–60 seconds. Reselect any missing source video.</p>}
         </section>
-        <fieldset disabled={busy || deviceBusy} className="controls">
-          <h2>01　Source</h2>
-          <button onClick={() => open({ ...initial(), idea: '', title: '', words: ['', '', ''] })}>
-            New draft
-          </button>
-          <label>
-            <input type="checkbox" checked={compact} onChange={(e) => compress(e.target.checked)} />
-            Smaller export for Buffer drafts · reduced quality, check file size after export
-          </label>
-          <label className="right">
-            <input
-              type="checkbox"
-              checked={rights}
-              onChange={(e) => {
-                confirmRights(e.target.checked);
-                if (!e.target.checked) {
-                  attach(null);
-                  showStill(undefined);
-                  if (!loading) generation.current++;
-                }
-                if (!e.target.checked && p.source) {
-                  clear();
-                  patch({ source: false });
-                }
-              }}
-            />
-            I have the rights to use and export this content, including any audio.
-          </label>
-          <label>
-            Choose video · MP4, WebM or MOV
-            <input
-              type="file"
-              ref={file}
-              disabled={!rights || loading}
-              accept="video/mp4,video/webm,video/quicktime,.mov"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) void select(f);
-              }}
-            />
-          </label>
-          <small>
-            1–60 seconds · 50 MiB · 1080p maximum. Chrome desktop recommended. Editing stays on this
-            device.
-          </small>
-          {!p.source && (
-            <>
-              <label>
-                Still image · PNG or JPEG
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg"
-                  disabled={!rights || loading}
-                  onChange={async (e) => {
-                    const f = e.target.files?.[0];
-                    e.target.value = '';
-                    if (!f) return;
-                    const token = ++generation.current;
-                    load(true);
-                    try {
-                      const bitmap = await (await import('./device')).picture(f);
-                      if (token !== generation.current) {
-                        bitmap.close();
-                        return;
-                      }
-                      showStill({ file: f, bitmap });
-                      say('Image ready. Edit captions and crop below.');
-                    } catch (e) {
-                      error(e);
-                    } finally {
-                      if (token === generation.current) load(false);
-                    }
-                  }}
-                />
-              </label>
-              {still && <button onClick={() => showStill(undefined)}>Remove image</button>}
-            </>
-          )}
-          {(p.source || loading) && (
+        {!guided && (
+          <fieldset disabled={busy || deviceBusy} className="controls">
+            <h2 tabIndex={-1} id="sourceHeading">
+              01　Source
+            </h2>
             <button
-              onClick={() => {
-                clear();
-                patch({ source: false, start: 0, end: 12 });
-              }}
+              onClick={() => open({ ...initial(), idea: '', title: '', words: ['', '', ''] })}
             >
-              {loading ? 'Cancel load' : 'Remove clip'}
+              New draft
             </button>
-          )}
-          <label>
-            Idea
-            <input
-              value={p.idea}
-              maxLength={44}
-              placeholder="e.g. pack for a weekend"
-              onChange={(e) => patch({ idea: e.target.value })}
-            />
-          </label>
-          {!p.source && !still && (
-            <Brief
-              key={briefKey}
-              p={p}
-              apply={(v) => {
-                patch(v);
-                seek(0);
-                say('Scenes updated. Preview and check each caption.');
-              }}
-            />
-          )}
-          {!p.source && (
-            <>
-              <label>
-                Optional voice recording (WAV)
-                <input
-                  type="file"
-                  accept=".wav,audio/wav"
-                  disabled={!rights || loading}
-                  onChange={async (e) => {
-                    const f = e.target.files?.[0],
-                      token = ++generation.current;
-                    e.target.value = '';
-                    attach(null);
-                    if (!f) return;
-                    try {
-                      const b = await f.slice(0, 44).arrayBuffer(),
-                        v = new DataView(b);
-                      if (
-                        !/\.wav$/i.test(f.name) ||
-                        !['audio/wav', 'audio/x-wav', 'audio/wave'].includes(f.type) ||
-                        f.size > 12 * 1048576 ||
-                        b.byteLength < 44 ||
-                        v.getUint32(0) !== 0x52494646 ||
-                        v.getUint32(8) !== 0x57415645 ||
-                        v.getUint32(12) !== 0x666d7420 ||
-                        v.getUint16(20, true) !== 1 ||
-                        ![1, 2].includes(v.getUint16(22, true)) ||
-                        v.getUint16(34, true) !== 16 ||
-                        v.getUint32(24, true) > 48000 ||
-                        v.getUint32(24, true) < 8000
-                      )
-                        throw Error('Choose a 16-bit PCM WAV up to 12 MiB.');
-                      if (token === generation.current) {
-                        attach(f);
-                        say('Recording selected. Preview to verify the sound.');
-                      }
-                    } catch (e) {
-                      error(e);
-                    }
-                  }}
-                />
-              </label>
-              <p>
-                16-bit PCM WAV, up to 12 MiB and 60 seconds. Audio starts at the first scene and
-                ends with the video or recording. Reselect it after reopening a project.
-              </p>
-              {voice && <button onClick={() => attach(null)}>Remove recording</button>}
-            </>
-          )}
-          <label>
-            Story structure
-            <select value={p.kind} onChange={(e) => patch({ kind: e.target.value })}>
-              {['Tutorial', 'Before and after', 'Announcement'].map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-          </label>
-          <button
-            disabled={!p.idea.trim()}
-            onClick={() => patch({ title: p.idea, words: storyboard(p) })}
-          >
-            Replace captions with outline
-          </button>
-          <h2>02　Edit</h2>
-          <label>
-            Video title
-            <input
-              value={p.title}
-              maxLength={64}
-              onChange={(e) => patch({ title: e.target.value })}
-            />
-          </label>
-          <div className="pair">
             <label>
-              Frame
-              <select
-                value={p.ratio}
-                onChange={(e) => patch({ ratio: e.target.value as Project['ratio'] })}
+              <input
+                type="checkbox"
+                checked={compact}
+                onChange={(e) => compress(e.target.checked)}
+              />
+              Smaller export for Buffer drafts · reduced quality, check file size after export
+            </label>
+            <label className="right">
+              <input
+                type="checkbox"
+                checked={rights}
+                onChange={(e) => {
+                  confirmRights(e.target.checked);
+                  if (!e.target.checked) {
+                    attach(null);
+                    showStill(undefined);
+                    if (!loading) generation.current++;
+                  }
+                  if (!e.target.checked && p.source) {
+                    clear();
+                    patch({ source: false });
+                  }
+                }}
+              />
+              I have the rights to use and export this content, including any audio.
+            </label>
+            <label>
+              Choose video · MP4, WebM or MOV
+              <input
+                type="file"
+                ref={file}
+                disabled={!rights || loading}
+                accept="video/mp4,video/webm,video/quicktime,.mov"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void select(f);
+                }}
+              />
+            </label>
+            <small>
+              1–60 seconds · 50 MiB · 1080p maximum. Chrome desktop recommended. Editing stays on
+              this device.
+            </small>
+            {!p.source && (
+              <>
+                <label>
+                  Still image · PNG or JPEG
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    disabled={!rights || loading}
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!f) return;
+                      const token = ++generation.current;
+                      load(true);
+                      try {
+                        const bitmap = await (await import('./device')).picture(f);
+                        if (token !== generation.current) {
+                          bitmap.close();
+                          return;
+                        }
+                        showStill({ file: f, bitmap });
+                        say('Image ready. Edit captions and crop below.');
+                      } catch (e) {
+                        error(e);
+                      } finally {
+                        if (token === generation.current) load(false);
+                      }
+                    }}
+                  />
+                </label>
+                {still && <button onClick={() => showStill(undefined)}>Remove image</button>}
+              </>
+            )}
+            {(p.source || loading) && (
+              <button
+                onClick={() => {
+                  clear();
+                  patch({ source: false, start: 0, end: 12 });
+                }}
               >
-                {Object.keys(formats).map((s) => (
+                {loading ? 'Cancel load' : 'Remove clip'}
+              </button>
+            )}
+            <label>
+              Idea
+              <input
+                value={p.idea}
+                maxLength={44}
+                placeholder="e.g. pack for a weekend"
+                onChange={(e) => patch({ idea: e.target.value })}
+              />
+            </label>
+            {!p.source && !still && (
+              <Brief
+                key={briefKey}
+                p={p}
+                apply={(v) => {
+                  patch(v);
+                  seek(0);
+                  say('Scenes updated. Preview and check each caption.');
+                }}
+              />
+            )}
+            {!p.source && (
+              <>
+                <label>
+                  Optional voice recording (WAV)
+                  <input
+                    type="file"
+                    accept=".wav,audio/wav"
+                    disabled={!rights || loading}
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0],
+                        token = ++generation.current;
+                      e.target.value = '';
+                      attach(null);
+                      if (!f) return;
+                      try {
+                        const b = await f.slice(0, 44).arrayBuffer(),
+                          v = new DataView(b);
+                        if (
+                          !/\.wav$/i.test(f.name) ||
+                          !['audio/wav', 'audio/x-wav', 'audio/wave'].includes(f.type) ||
+                          f.size > 12 * 1048576 ||
+                          b.byteLength < 44 ||
+                          v.getUint32(0) !== 0x52494646 ||
+                          v.getUint32(8) !== 0x57415645 ||
+                          v.getUint32(12) !== 0x666d7420 ||
+                          v.getUint16(20, true) !== 1 ||
+                          ![1, 2].includes(v.getUint16(22, true)) ||
+                          v.getUint16(34, true) !== 16 ||
+                          v.getUint32(24, true) > 48000 ||
+                          v.getUint32(24, true) < 8000
+                        )
+                          throw Error('Choose a 16-bit PCM WAV up to 12 MiB.');
+                        if (token === generation.current) {
+                          attach(f);
+                          say('Recording selected. Preview to verify the sound.');
+                        }
+                      } catch (e) {
+                        error(e);
+                      }
+                    }}
+                  />
+                </label>
+                <p>
+                  16-bit PCM WAV, up to 12 MiB and 60 seconds. Audio starts at the first scene and
+                  ends with the video or recording. Reselect it after reopening a project.
+                </p>
+                {voice && <button onClick={() => attach(null)}>Remove recording</button>}
+              </>
+            )}
+            <label>
+              Story structure
+              <select value={p.kind} onChange={(e) => patch({ kind: e.target.value })}>
+                {['Tutorial', 'Before and after', 'Announcement'].map((s) => (
                   <option key={s}>{s}</option>
                 ))}
               </select>
             </label>
-            {p.source || still ? (
+            <button
+              disabled={!p.idea.trim()}
+              onClick={() => patch({ title: p.idea, words: storyboard(p) })}
+            >
+              Replace captions with outline
+            </button>
+            <h2>02　Edit</h2>
+            <label>
+              Video title
+              <input
+                value={p.title}
+                maxLength={64}
+                onChange={(e) => patch({ title: e.target.value })}
+              />
+            </label>
+            <div className="pair">
               <label>
-                Crop
-                <select value={p.fit} onChange={(e) => patch({ fit: e.target.value })}>
-                  <option>Fit</option>
-                  <option>Fill</option>
-                </select>
-              </label>
-            ) : (
-              <label>
-                Motion
-                <select value={p.style} onChange={(e) => patch({ style: e.target.value })}>
-                  <option>Sunset</option>
-                  <option>Orbit</option>
-                  <option>Pulse</option>
-                  {modes.map((m) => (
-                    <option key={m}>{m}</option>
+                Frame
+                <select
+                  value={p.ratio}
+                  onChange={(e) => patch({ ratio: e.target.value as Project['ratio'] })}
+                >
+                  {Object.keys(formats).map((s) => (
+                    <option key={s}>{s}</option>
                   ))}
                 </select>
               </label>
-            )}
-          </div>
-          <label>
-            Accent
-            <input
-              type="color"
-              value={p.colour}
-              onChange={(e) => patch({ colour: e.target.value })}
-            />
-          </label>
-          <div className="pair">
-            {(['start', 'end'] as const).map((k) => (
-              <label key={k}>
-                {k === 'start' ? 'Start' : 'End'} (s)
+              {p.source || still ? (
+                <label>
+                  Crop
+                  <select value={p.fit} onChange={(e) => patch({ fit: e.target.value })}>
+                    <option>Fit</option>
+                    <option>Fill</option>
+                  </select>
+                </label>
+              ) : (
+                <label>
+                  Motion
+                  <select value={p.style} onChange={(e) => patch({ style: e.target.value })}>
+                    <option>Sunset</option>
+                    <option>Orbit</option>
+                    <option>Pulse</option>
+                    {modes.map((m) => (
+                      <option key={m}>{m}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+            <label>
+              Accent
+              <input
+                type="color"
+                value={p.colour}
+                onChange={(e) => patch({ colour: e.target.value })}
+              />
+            </label>
+            <div className="pair">
+              {(['start', 'end'] as const).map((k) => (
+                <label key={k}>
+                  {k === 'start' ? 'Start' : 'End'} (s)
+                  <input
+                    type="number"
+                    min={0}
+                    max={duration || 60}
+                    step=".01"
+                    value={p[k]}
+                    onChange={(e) => {
+                      seek(0);
+                      patch({ [k]: Number(e.target.value) });
+                    }}
+                  />
+                </label>
+              ))}
+            </div>
+            {p.words.map((w, i) => (
+              <label key={i}>
+                {['Hook', 'Key point', 'Closing line'][i]} ·{' '}
+                {valid ? ((length * i) / 3).toFixed(1) : '–'}s
                 <input
-                  type="number"
-                  min={0}
-                  max={duration || 60}
-                  step=".01"
-                  value={p[k]}
-                  onChange={(e) => {
-                    seek(0);
-                    patch({ [k]: Number(e.target.value) });
-                  }}
+                  maxLength={64}
+                  value={w}
+                  onChange={(e) =>
+                    patch({ words: p.words.map((x, j) => (j === i ? e.target.value : x)) })
+                  }
                 />
               </label>
             ))}
-          </div>
-          {p.words.map((w, i) => (
-            <label key={i}>
-              {['Hook', 'Key point', 'Closing line'][i]} ·{' '}
-              {valid ? ((length * i) / 3).toFixed(1) : '–'}s
-              <input
-                maxLength={64}
-                value={w}
-                onChange={(e) =>
-                  patch({ words: p.words.map((x, j) => (j === i ? e.target.value : x)) })
-                }
+            <h2>03　Prepare your post</h2>
+            <label>
+              Destination
+              <select
+                value={p.network}
+                onChange={(e) => patch({ network: e.target.value as Network })}
+              >
+                {destinations.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+            <p>
+              Prepare copy for {p.network}. Post manually or save your project online and use the
+              Buffer draft panel above.
+            </p>
+            <label>
+              {p.network} description
+              <textarea
+                rows={4}
+                value={p.notes[p.network]}
+                maxLength={600}
+                onChange={(e) => patch({ notes: { ...p.notes, [p.network]: e.target.value } })}
               />
             </label>
-          ))}
-          <h2>03　Prepare your post</h2>
-          <label>
-            Destination
-            <select
-              value={p.network}
-              onChange={(e) => patch({ network: e.target.value as Network })}
+            <button
+              disabled={!rights || !valid || loading}
+              onClick={() => canvas.current?.toBlob((b) => b && download(b, 'cover.png'))}
             >
-              {destinations.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-          </label>
-          <p>
-            Prepare copy for {p.network}. Post manually or save your project online and use the
-            Buffer draft panel above.
-          </p>
-          <label>
-            {p.network} description
-            <textarea
-              rows={4}
-              value={p.notes[p.network]}
-              maxLength={600}
-              onChange={(e) => patch({ notes: { ...p.notes, [p.network]: e.target.value } })}
-            />
-          </label>
-          <button
-            disabled={!rights || !valid || loading}
-            onClick={() => canvas.current?.toBlob((b) => b && download(b, 'cover.png'))}
-          >
-            Cover PNG
-          </button>
-          <button
-            disabled={!valid || !cues(p)}
-            onClick={() => download(new Blob([cues(p)]), 'captions.srt')}
-          >
-            Captions SRT
-          </button>
-          <button
-            onClick={() =>
-              download(new Blob([p.title + '\n\n' + p.notes[p.network]]), p.network + '.txt')
-            }
-          >
-            Post text
-          </button>
-          <button
-            onClick={() =>
-              download(
-                new Blob([JSON.stringify(p, null, 2)], { type: 'application/json' }),
-                'project.json',
-              )
-            }
-          >
-            Project JSON
-          </button>
-          <p>
-            Up to 50 MiB input, 32 MiB recorded output. Keep this tab visible. MOV support depends
-            on your device. Video export runs in real time. Trim points are approximate. Keep
-            private material out of the source clip. Motion templates are silent unless you attach a
-            recording. Your browser chooses MP4 or WebM. Review your download before sharing.
-          </p>
-          <Planner p={p} clip={rights && rendered?.key === renderKey ? rendered.file : null} />
-          {p.history.map((s, i) => (
-            <p key={i}>{s}</p>
-          ))}
-        </fieldset>
+              Cover PNG
+            </button>
+            <button
+              disabled={!valid || !cues(p)}
+              onClick={() => download(new Blob([cues(p)]), 'captions.srt')}
+            >
+              Captions SRT
+            </button>
+            <button
+              onClick={() =>
+                download(new Blob([p.title + '\n\n' + p.notes[p.network]]), p.network + '.txt')
+              }
+            >
+              Post text
+            </button>
+            <button
+              onClick={() =>
+                download(
+                  new Blob([JSON.stringify(p, null, 2)], { type: 'application/json' }),
+                  'project.json',
+                )
+              }
+            >
+              Project JSON
+            </button>
+            <p>
+              Up to 50 MiB input, 32 MiB recorded output. Keep this tab visible. MOV support depends
+              on your device. Video export runs in real time. Trim points are approximate. Keep
+              private material out of the source clip. Motion templates are silent unless you attach
+              a recording. Your browser chooses MP4 or WebM. Review your download before sharing.
+            </p>
+            <Planner p={p} clip={rights && rendered?.key === renderKey ? rendered.file : null} />
+            {p.history.map((s, i) => (
+              <p key={i}>{s}</p>
+            ))}
+          </fieldset>
+        )}
       </div>
+      {guided && (
+        <section className="firstNext">
+          <h2>{done ? 'Your video is ready' : 'Want more control?'}</h2>
+          {done && (
+            <p>
+              Check your downloads and play the file before sharing. Nothing was posted. Your edits
+              will disappear if you close this tab without saving.
+            </p>
+          )}
+          <p>
+            Continue with this project to change the timing, download captions or prepare different
+            posts for each platform.
+          </p>
+          <button disabled={busy} onClick={() => advance(false)}>
+            Continue in full editor
+          </button>
+          <p>
+            Optional account · Save online and open the publication calendar to plan dates.
+            Connecting Buffer can send private drafts to supported accounts. Automatic publishing is
+            unavailable.
+          </p>
+        </section>
+      )}
       <footer id="privacy">
         <h2>Private by design</h2>
         <p>
