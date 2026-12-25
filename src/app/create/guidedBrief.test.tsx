@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
 import '@testing-library/jest-dom/jest-globals';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import Editor from './Editor';
+
 import { guidedProject, makeGuidance, type CreatorBrief } from './guidedBrief';
 
 jest.mock('./Examples', () => () => null);
@@ -20,6 +20,9 @@ jest.mock('./Starter', () => {
     sample: () => ({ ...actual.sample(), notes: { YouTube: 'Previous YouTube', Instagram: 'Previous Instagram', Facebook: 'Previous Facebook', TikTok: 'Previous TikTok' } }),
   };
 });
+
+// Load after installing the DOM fixtures even with transforms that do not hoist jest.mock.
+const Editor = require('./Editor').default as typeof import('./Editor').default;
 
 const brief: CreatorBrief = {
   topic: 'Hidden Britain', audience: '', objective: 'teach', time: 'short', production: 'text', detail: '',

@@ -1,3 +1,4 @@
+import { subject } from './direction';
 import type { Network, Project } from './local';
 
 export type CreatorBrief = {
@@ -24,9 +25,10 @@ export function makeGuidance(brief: CreatorBrief) {
   if (!topic) return null;
   const audience = clean(brief.audience, 80) || 'curious newcomers';
   const detail = clean(brief.detail, 64);
-  const history = /\b(derwent|history|historic|heritage|hidden britain|local past)\b/i.test(topic);
-  const cars = /\b(car|cars|automotive|motoring|vehicle|vehicles)\b/i.test(topic);
-  const cafes = /\b(cafe|cafes|café|cafés|coffee|espresso|latte)(?!\w)/i.test(topic);
+  const family = subject(topic);
+  const history = family === 'atlas';
+  const cars = family === 'garage';
+  const cafes = family === 'cup';
   const directions: [Direction, Direction, Direction] = history
     ? [
         { name: 'Hidden places', rationale: 'Start with one visible clue, then explain its context using a checked source.', ideas: ['A street detail with a story', 'A building before and now', 'A forgotten route on a map'], hook: "What clues survive from the past?", scene: 'Add a checked detail about the place.' },
@@ -64,7 +66,7 @@ export function makeGuidance(brief: CreatorBrief) {
   return { topic, audience, detail, directions, recommended, format, plan };
 }
 
-export function guidedProject(brief: CreatorBrief, selected: number, hookEdit: string): Partial<Project> | null {
+export function guidedProject(brief: CreatorBrief, selected: number, hookEdit: string, ending = ''): Partial<Project> | null {
   const guidance = makeGuidance(brief);
   if (!guidance || !Number.isInteger(selected) || selected < 0 || selected >= guidance.directions.length) return null;
   const direction = guidance.directions[selected];
@@ -79,10 +81,10 @@ export function guidedProject(brief: CreatorBrief, selected: number, hookEdit: s
     ? ['Watch where the first drop lands.', 'Listen for the change as the milk warms.', 'Compare the swirl before and after pouring.']
     : ['Start with one small, repeatable step.', 'Think back to the first thing you noticed.', 'Try two approaches and compare the results.'];
   const middle = guidance.detail || ideas[selected];
-  const close = theme === 'Hidden places' ? 'Which local clue would you trace next?'
+  const close = clean(ending, 64) || (theme === 'Hidden places' ? 'Which local clue would you trace next?'
     : theme === 'One detail' ? 'What would you check before travelling?'
     : theme === 'Behind the cup' ? 'How do you like yours?'
-    : ['What would you try first?', 'What did you notice?', 'Which would you choose?'][selected];
+    : ['What would you try first?', 'What did you notice?', 'Which would you choose?'][selected]);
   const context = guidance.topic + ' · ' + direction.name;
   const notes: Record<Network, string> = {
     YouTube: [context, hook, middle, close].join('\n'),

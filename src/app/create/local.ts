@@ -1,3 +1,4 @@
+import { cuts, sceneAt } from './direction';
 import {branded,brandFrame} from './brand';
 import {illustrate} from './illustrations';
 import { motion } from './motion';
@@ -76,12 +77,13 @@ export async function inspectFile(file: File) {
     throw Error('This file does not match a supported MP4, WebM or MOV video.');
 }
 export function cues(p: Project) {
+  const bounds = cuts(p);
   const stamp = (t: number) =>
     new Date(Math.round(t * 1000)).toISOString().slice(11, 23).replace('.', ',');
   return p.words
     .map((s, i) => [
-      stamp(((p.end - p.start) * i) / 3),
-      stamp(((p.end - p.start) * (i + 1)) / 3),
+      stamp(bounds[i]),
+      stamp(bounds[i+1]),
       s.trim(),
     ])
     .filter((a) => a[2])
@@ -99,9 +101,8 @@ export function draw(
     [w, h] = formats[p.ratio];
   if (c.width !== w) c.width = w;
   if (c.height !== h) c.height = h;
-  const phase = Math.max(0, Math.min(0.999999, t / (p.end - p.start))),
-    i = Math.floor(phase * 3),
-    u = phase * 3 - i;
+  const phase = Math.max(0, Math.min(0.999999, t / (p.end - p.start)));
+  const {i,u} = sceneAt(p,t);
   if(branded(p))return brandFrame(g,p,w,h,i,u,v,still)
   if (!v && !still && (illustrate(g,p,w,h,i,u) || motion(g, p, w, h, i, u))) return;
   const small = Math.min(w, h);

@@ -2,6 +2,7 @@
 import Examples from './Examples';
 import { topics } from './topics';
 import { sample, Starter } from './Starter';
+import { cuts, sceneAt, sceneSeek } from './direction';
 import GuidedCreator from './GuidedCreator';
 import { frames } from './frames';
 import dynamic from 'next/dynamic';
@@ -86,7 +87,10 @@ export default function Editor({
     last = useRef(0),
     saving = useRef(false),
     generation = useRef(0);
-  const patch = (changes: Partial<Project>) => set((old) => ({ ...old, ...changes }));
+  const patch = (changes: Partial<Project>) => {
+    if (changes.words || changes.idea !== undefined || changes.title !== undefined) confirmRights(false);
+    set((old) => ({ ...old, ...changes }));
+  };
   useEffect(() => {
     const audio = !!voice || p.source;
     const canRoute =
@@ -731,7 +735,7 @@ export default function Editor({
             patch={(changes) => {
               patch(changes);
               const i = changes.words?.findIndex((w, j) => w !== p.words[j]) ?? -1;
-              seek(i < 0 ? 0 : (i * length) / 3 + 1);
+              seek(i < 0 ? 0 : sceneSeek({...p,...changes},i));
               say('');
             }}
             advance={advance}
@@ -761,8 +765,8 @@ export default function Editor({
                     key={i}
                     disabled={busy}
                     aria-label={'Scene ' + (i + 1) + ' - ' + w}
-                    aria-pressed={Math.floor((time * 3) / length) === i}
-                    onClick={() => seek((i * length) / 3 + 1)}
+                    aria-pressed={sceneAt(p,time).i === i}
+                    onClick={() => seek(sceneSeek(p,i))}
                   >
                     {['Start', 'Tip', 'Finish'][i]}
                   </button>
@@ -1161,7 +1165,7 @@ export default function Editor({
             {p.words.map((w, i) => (
               <label key={i}>
                 {['Hook', 'Key point', 'Closing line'][i]} ·{' '}
-                {valid ? ((length * i) / 3).toFixed(1) : '–'}s
+                {valid ? cuts(p)[i].toFixed(1) : '–'}s
                 <input
                   maxLength={64}
                   value={w}

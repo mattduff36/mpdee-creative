@@ -1,3 +1,4 @@
+import { directedFrame } from './directedFrame';
 import type { Project } from './local';
 export const modes = ['Explainer', 'Showcase', 'Dispatch'] as const;
 export function motion(
@@ -8,6 +9,7 @@ export function motion(
   i: number,
   u: number,
 ) {
+  if (directedFrame(g,p,w,h,i,u)) return true;
   const mode = modes.findIndex((m) => p.style === m);
   if (mode < 0) return false;
   const wide = w > h,
@@ -86,77 +88,7 @@ export function motion(
   g.translate(w * (wide ? 0.265 : 0.49), h * (wide ? 0.5 : 0.362) + (1 - entry) * 22);
   const scale = wide ? 0.94 : h > w ? 1 : 0.69;
   g.scale(scale, scale);
-  const history = /\b(derwent|history|heritage|hidden britain|historic)\b/i.test(topic);
-  const coffee = /\b(caf[eé]s?|coffee|espresso|latte)(?!\w)/i.test(topic);
-  const motoring = /\b(car|cars|motoring|vehicle|vehicles|automotive)\b/i.test(topic);
-  if (mode === 0 && history) {
-    // Cut-paper landscape. This illustration is schematic.
-    circle(80 + 10*t, -68, 77, '#ffcc81');
-    for (let j = 0; j < 3; j++) {
-      g.fillStyle = ['#bc7855','#68574e','#234954'][j];
-      g.beginPath(); g.moveTo(-225,135);
-      for (let x=-225;x<=225;x+=5) g.lineTo(x, j*38-34 + 32*Math.sin(x/65+j+t*.6));
-      g.lineTo(225,135); g.fill();
-    }
-    if (i===1) {
-      for (let j=0;j<5;j++) {
-        const x=-185+j*79+16*u, y=1+Math.cos(j)*17;
-        rect(x,y,60,50,1,'#eac292');
-        g.fillStyle='#803e34'; g.beginPath();g.moveTo(x-6,y);g.lineTo(x+30,y-33);g.lineTo(x+66,y);g.fill();
-        rect(x+20,y+16,14,34,1,ink);
-      }
-    }
-    const water = 99 - 53*Math.sin(t*Math.PI/3);
-    rect(-225,water,450,150-water,4,'#1b7783');
-    for (let j=0;j<18;j++) rect((j*67+44*t)%405-218,water+4+(j*17)%(144-water),23,2,1,'#93cbd3');
-    if(i!==1){
-    g.strokeStyle = '#ffcf87'; g.lineWidth = 18;
-    for (const x of [-84,84]) {
-      g.beginPath();g.arc(x,83,83,Math.PI,2*Math.PI);g.stroke();
-    }
-    rect(-189,-17,378,20,3,light);
-    for (const x of [-166,0,166]) rect(x-12,63,24,43,3,'#ffcf87');
-    }
-  } else if (mode === 0 && motoring) {
-    for (let j=0;j<6;j++) rect((j*90-130*t+540)%540-270,100,53,5,2,'#ffffff77');
-    if (i===1) {
-      circle(0,16,137,light);circle(0,16,124,ink);
-      for(let j=0;j<15;j++){
-        const a=Math.PI*(.8+j*.1);
-        circle(106*Math.cos(a),16+106*Math.sin(a),4,j>11?gold:accent);
-      }
-      const a=Math.PI*(.9+u);
-      g.strokeStyle=gold;g.lineWidth=8;g.beginPath();g.moveTo(0,16);g.lineTo(92*Math.cos(a),16+92*Math.sin(a));g.stroke();
-      circle(0,16,13,gold);label('CHECK',0,83,22,light);
-    } else {
-    g.translate(15*Math.sin(t*3),0);
-    rect(-194,-27,389,91,29,accent);
-    rect(-137,-90,205,100,38,accent);
-    rect(-119,-77,77,50,12,ink);rect(-26,-77,77,50,12,ink);
-    rect(151,-10,39,14,5,light);
-    for (const x of [-114,112]) {
-      circle(x,56,43,ink);circle(x,56,27,light);circle(x,56,18,ink);
-      circle(x+12*Math.sin(12*t),56+12*Math.cos(12*t),5,accent);
-    }
-    }
-  } else if (mode === 0 && coffee) {
-    if(i===1){
-      rect(-110,-4,220,136,38,light);rect(-81,-156,162,51,12,gold);
-      rect(-17,-110,34,16,5,light);rect(-5,-94,10,108,4,'#d78e50');
-      for(let j=0;j<6;j++)circle(0,-80+((u*200+j*15)%96),8,'#a65429');
-      label('COFFEE',0,64,28,ink);
-    }else{
-    circle(0,0,147,'#c89568');circle(0,0,139,'#fff2d5');
-    rect(103,-20,63,42,15,light);circle(0,0,115,light);circle(0,0,103,'#774125');
-    circle(0,0,94,'#c8793e');
-    g.rotate(Math.sin(t*2)*.17);
-    for(let j=0;j<6;j++) for(const sign of [-1,1]){
-      const r=(6-j)*5.1*(.88+.12*Math.cos(t*5));
-      circle(sign*r,46-19*j,r,light);
-    }
-    rect(-4,-75,8,150,4,light);
-    }
-  } else if (mode === 0) {
+  if (mode === 0) {
     for (let k = -5; k <= 5; k++)
       for (let j = -3; j <= 3; j++) circle(k * 52, j * 52, 2, '#ffffff45');
     g.rotate(-0.045 + 0.02 * t);

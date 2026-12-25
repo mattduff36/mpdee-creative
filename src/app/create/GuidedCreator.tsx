@@ -11,11 +11,12 @@ export default function GuidedCreator({ apply, disabled }: {
   });
   const [show, setShow] = useState(false);
   const [selection, select] = useState<number | null>(null);
+  const [ending, setEnding] = useState('');
   const [hook, setHook] = useState('');
   const guidance = makeGuidance(brief);
   const active = selection ?? guidance?.recommended ?? 0;
   function update(changes: Partial<CreatorBrief>) {
-    if (changes.topic !== undefined) { select(null); setHook(''); setShow(false); }
+    if (changes.topic !== undefined) { select(null); setHook(''); setEnding(''); setShow(false); }
     setBrief((old) => ({ ...old, ...changes }));
   }
   return (
@@ -75,7 +76,7 @@ export default function GuidedCreator({ apply, disabled }: {
               <legend>Choose your channel direction</legend>
               {guidance.directions.map((direction, i) => (
                 <label className="guidedDirection" key={direction.name}>
-                  <input type="radio" name="creator-direction" checked={active === i} onChange={() => { select(i); setHook(''); }} />
+                  <input type="radio" name="creator-direction" checked={active === i} onChange={() => { select(i); setHook(''); setEnding(''); }} />
                   <span><strong>{direction.name}</strong>{i === guidance.recommended && <em> Recommended</em>}
                     {active === i && <span>{direction.rationale}</span>}
 
@@ -101,11 +102,17 @@ export default function GuidedCreator({ apply, disabled }: {
             </label>
             <div className="sceneReview" aria-live="polite">
               <strong>Your three scenes</strong>
-              <ol>{guidedProject(brief, active, hook)?.words?.map((line, i) => <li key={i}>{line}</li>)}</ol>
+              <label>
+                Final line <span>(optional edit)</span>
+                <input maxLength={64} value={ending} placeholder={guidedProject(brief, active, hook)?.words?.[2]}
+                  onChange={(e) => setEnding(e.target.value)} />
+              </label>
+              <small>Answer your opening question or give viewers one useful next step.</small>
+              <ol>{guidedProject(brief, active, hook, ending)?.words?.map((line, i) => <li key={i}>{line}</li>)}</ol>
               <small>Check facts and permissions before sharing. This silent draft uses illustrations. Add your own media in the full editor.</small>
             </div>
             <button type="button" className="primary" onClick={() => {
-              const draft = guidedProject(brief, active, hook);
+              const draft = guidedProject(brief, active, hook, ending);
               if (draft) apply(draft);
             }}>Use this direction in my video</button>
             <p>Replaces the current title, scenes, format and four post notes. Undo restores the version from before your first application; edit every line below.</p>
