@@ -33,6 +33,11 @@ export default function Privacy() {
       </p>
       <h2>Optional device copies</h2>
       <p>
+        For a brand video, Studio combines the approved photo crops into one local picture. The
+        editable archive includes those crops, the post copy and any link you entered. It does not
+        include the uncropped photos. Keep the originals if you want to crop again.
+      </p>
+      <p>
         Save encrypted device copy stores a snapshot of your media and edit settings in this
         browser. Your project authorisation is checked online before access. The media is not sent
         to Studio servers. Signing out clears the open edit and leaves encrypted copies for your

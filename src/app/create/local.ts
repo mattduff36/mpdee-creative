@@ -1,3 +1,4 @@
+import {branded,brandFrame} from './brand';
 import {illustrate} from './illustrations';
 import { motion } from './motion';
 export const formats = {
@@ -13,6 +14,7 @@ export type Project = {
   idea: string;
   kind: string;
   colour: string;
+  secondary?: string;
   style: string;
   words: string[];
   ratio: keyof typeof formats;
@@ -100,6 +102,7 @@ export function draw(
   const phase = Math.max(0, Math.min(0.999999, t / (p.end - p.start))),
     i = Math.floor(phase * 3),
     u = phase * 3 - i;
+  if(branded(p))return brandFrame(g,p,w,h,i,u,v,still)
   if (!v && !still && (illustrate(g,p,w,h,i,u) || motion(g, p, w, h, i, u))) return;
   const small = Math.min(w, h);
   const bg = g.createLinearGradient(0, 0, w, h);

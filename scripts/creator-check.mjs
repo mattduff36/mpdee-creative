@@ -101,7 +101,14 @@ try {
   await call(b, { ...update, actor: y }, 409);
   await call(b, { op: 'remove', id: first.id, actor: y, revision: 1 }, 409);
   assert.equal((await call(b, { op: 'export', actor: y })).projects.length, 0);
-  const changed = await call(a, { ...update, data: { ...data, title: 'Edited' } });
+  await call(a, { ...update, data: { ...data, secondary: 'invalid' } }, 400);
+  await call(a, { ...update, data: { ...data, photos: ['private'] } }, 400);
+  const changed = await call(a, {
+    ...update,
+    data: { ...data, title: 'Edited', style: 'Brand photos', secondary: '#123456' },
+  });
+  assert.equal(changed.projects[0].data.secondary, '#123456');
+  assert.equal(changed.projects[0].data.style, 'Brand photos');
   assert.equal(changed.projects[0].data.title, 'Edited');
   await call(a, update, 409);
   const entry = {

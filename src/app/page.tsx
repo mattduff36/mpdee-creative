@@ -128,7 +128,7 @@ export default function Home() {
           <div className="eyebrow hero-eyebrow"><span className="status-dot" /> MPDEE Studio · Free beta</div>
           <h1 id="hero-title">One idea.<br/>Three shapes.<br/><span style={{color:'#255adb'}}>Your video.</span></h1>
           <p className="hero-description">Start with a few lines or bring your own clip. Trim it, add captions and make a version for each feed, right in your browser.</p>
-          <div className="hero-actions"><Link className="button button-dark" href="/create/first">Make your first video <Arrow /></Link><Link className="text-link" href="/create">Full editor &amp; uploads</Link><Link className="text-link" href="/excel">Free Excel lessons</Link></div>
+          <div className="hero-actions"><Link className="button button-dark" href="/create/first">Make your first video <Arrow /></Link><a className="text-link" href="/create/business">Create a brand video</a><Link className="text-link" href="/create">Full editor &amp; uploads</Link><Link className="text-link" href="/excel">Free Excel lessons</Link></div>
           <p className="hero-note">Free to edit and export · No account needed · No commission</p>
         </div>
         <div className="cutArt" aria-hidden="true">

@@ -3,6 +3,9 @@ import Examples from './Examples';
 import { topics } from './topics';
 import { sample, Starter } from './Starter';
 import { frames } from './frames';
+import dynamic from 'next/dynamic';
+import { branded } from './brand';
+const Business = dynamic(() => import('./Business'));
 import Planner from './Planner';
 import { candidates, makeRecorder, container } from './recording';
 import Brief from './Brief';
@@ -26,7 +29,14 @@ import {
   Network,
 } from './local';
 type Vault = Awaited<ReturnType<typeof unlock>>;
-export default function Editor({ starter = false }: { starter?: boolean }) {
+export default function Editor({
+  starter = false,
+  business = false,
+}: {
+  starter?: boolean;
+  business?: boolean;
+}) {
+  const [building, build] = useState(business);
   const [guided, guide] = useState(starter);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -90,6 +100,7 @@ export default function Editor({ starter = false }: { starter?: boolean }) {
     p.idea,
     p.kind,
     p.colour,
+    p.secondary,
     p.style,
     p.words,
     p.ratio,
@@ -105,6 +116,7 @@ export default function Editor({ starter = false }: { starter?: boolean }) {
   }, [renderKey, rights, voice, still]);
   const length = p.end - p.start;
   const valid =
+    (p.style !== 'Brand photos' || !!still) &&
     Number.isFinite(length) &&
     p.start >= 0 &&
     length >= 1 &&
@@ -113,6 +125,8 @@ export default function Editor({ starter = false }: { starter?: boolean }) {
   const error = (e: unknown) => say(e instanceof Error ? e.message : 'Please retry.');
   function clear() {
     controller.current?.abort();
+    if (canvas.current)
+      canvas.current.getContext('2d')?.clearRect(0, 0, canvas.current.width, canvas.current.height);
     rememberClip(undefined);
     showStill(undefined);
     share(null);
@@ -242,7 +256,7 @@ export default function Editor({ starter = false }: { starter?: boolean }) {
       patch({
         source: true,
         ...(prev && p.end <= d ? {} : { start: 0, end: d }),
-        ...(!prev ? { words: ['', '', ''] } : {}),
+        ...(!prev && !branded(p) ? { words: ['', '', ''] } : {}),
       });
       say('Video ready. Edit your trim and add up to three caption blocks.');
     } catch (e) {
@@ -332,9 +346,9 @@ export default function Editor({ starter = false }: { starter?: boolean }) {
           );
         share(null);
         keep(null);
-        if (!p.source && !voice && !still && support?.startsWith('video/mp4')) {
+        if (!p.source && !voice && (!still || branded(p)) && support?.startsWith('video/mp4')) {
           say('Rendering frames. Keep this tab visible.');
-          const mp4 = await frames(c, p, bitrate, ac.signal, progress);
+          const mp4 = await frames(c, p, bitrate, ac.signal, progress, still?.bitmap);
           if (ac.signal.aborted || document.hidden) throw Error('Stopped. No video downloaded.');
           if (mp4) {
             await deliver(mp4);
@@ -490,6 +504,24 @@ export default function Editor({ starter = false }: { starter?: boolean }) {
     }
   }
   const incomplete = guided && [p.title, ...p.words].some((w) => !w.trim());
+  if (building)
+    return (
+      <Business
+        start={({ draft, reel }) => {
+          set(draft);
+          showStill(reel);
+          confirmRights(true);
+          build(false);
+          say(
+            'Your three scenes and four posts are ready. Preview, export the video, then download your pack below.',
+          );
+          requestAnimationFrame(() => {
+            heading.current?.focus();
+            heading.current?.scrollIntoView({ block: 'start' });
+          });
+        }}
+      />
+    );
   const done = rights && rendered?.key === renderKey;
   return (
     <main className={guided ? 'maker firstRun' : 'maker'}>
@@ -511,6 +543,18 @@ export default function Editor({ starter = false }: { starter?: boolean }) {
       ) : (
         <>
           <p role="status">{status}</p>
+          {branded(p) ? (
+            <p>
+              Photos stay on this device. Save an editable archive to keep your crops. Online drafts
+              save text only. Add a WAV under Source, or replace the pictures and voice with your
+              own clip. <a href="#sourceHeading">Footage or voice</a> ·{' '}
+              <a href="#brandExport">Preview and export</a> · <a href="#brandPack">Post pack</a>
+            </p>
+          ) : (
+            <a href="/create/business" target="_blank" rel="noopener noreferrer">
+              Start a new brand video in another tab
+            </a>
+          )}
           {!vault && (
             <Cloud
               draft={p}
@@ -654,7 +698,7 @@ export default function Editor({ starter = false }: { starter?: boolean }) {
             advance={advance}
           />
         )}
-        <section className="screen">
+        <section className="screen" id="brandExport">
           {guided && <h2>2 · Check your video</h2>}
           <video
             hidden
@@ -777,7 +821,14 @@ export default function Editor({ starter = false }: { starter?: boolean }) {
               )}
             </>
           )}
-          {!valid && <p>Choose a valid trim of 1–60 seconds. Reselect any missing source video.</p>}
+          {p.style === 'Brand photos' && !still ? (
+            <p>
+              Photos are missing. Open the editable archive under device media or switch to numbered
+              graphics.
+            </p>
+          ) : (
+            !valid && <p>Choose a valid trim of 1–60 seconds. Reselect any missing source video.</p>
+          )}
         </section>
         {!guided && (
           <fieldset disabled={busy || deviceBusy} className="controls">
@@ -806,6 +857,7 @@ export default function Editor({ starter = false }: { starter?: boolean }) {
                   if (!e.target.checked) {
                     attach(null);
                     showStill(undefined);
+                    if (p.style === 'Brand photos') patch({ style: 'Brand' });
                     if (!loading) generation.current++;
                   }
                   if (!e.target.checked && p.source) {
@@ -825,7 +877,20 @@ export default function Editor({ starter = false }: { starter?: boolean }) {
                 accept="video/mp4,video/webm,video/quicktime,.mov"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
-                  if (f) void select(f);
+                  if (f) {
+                    if (
+                      branded(p) &&
+                      (voice || still) &&
+                      !confirm(
+                        'Replace your photos and recording with this clip? Save an editable archive first if you need them.',
+                      )
+                    ) {
+                      e.target.value = '';
+                      return;
+                    }
+                    if (p.style === 'Brand photos') patch({ style: 'Brand' });
+                    void select(f);
+                  }
                 }}
               />
             </label>
@@ -833,7 +898,19 @@ export default function Editor({ starter = false }: { starter?: boolean }) {
               1–60 seconds · 50 MiB · 1080p maximum. Chrome desktop recommended. Editing stays on
               this device.
             </small>
-            {!p.source && (
+            {p.style === 'Brand photos' && (
+              <button
+                onClick={() => {
+                  if (!still || confirm('Remove all three crops from this edit?')) {
+                    showStill(undefined);
+                    patch({ style: 'Brand' });
+                  }
+                }}
+              >
+                Switch to numbered graphics
+              </button>
+            )}
+            {!p.source && p.style !== 'Brand photos' && (
               <>
                 <label>
                   Still image · PNG or JPEG
@@ -980,7 +1057,9 @@ export default function Editor({ starter = false }: { starter?: boolean }) {
                   ))}
                 </select>
               </label>
-              {p.source || still ? (
+              {still && branded(p) ? (
+                <p>Photo crops are fixed in this edit.</p>
+              ) : p.source || still ? (
                 <label>
                   Crop
                   <select value={p.fit} onChange={(e) => patch({ fit: e.target.value })}>
@@ -992,6 +1071,8 @@ export default function Editor({ starter = false }: { starter?: boolean }) {
                 <label>
                   Motion
                   <select value={p.style} onChange={(e) => patch({ style: e.target.value })}>
+                    {p.style === 'Brand photos' && <option>Brand photos</option>}
+                    <option>Brand</option>
                     <option>Sunset</option>
                     <option>Orbit</option>
                     <option>Pulse</option>
@@ -1002,6 +1083,16 @@ export default function Editor({ starter = false }: { starter?: boolean }) {
                 </label>
               )}
             </div>
+            {branded(p) && (
+              <label>
+                Closing colour
+                <input
+                  type="color"
+                  value={p.secondary ?? '#ffce70'}
+                  onChange={(e) => patch({ secondary: e.target.value })}
+                />
+              </label>
+            )}
             <label>
               Accent
               <input
@@ -1101,6 +1192,7 @@ export default function Editor({ starter = false }: { starter?: boolean }) {
               private material out of the source clip. Motion templates are silent unless you attach
               a recording. Your browser chooses MP4 or WebM. Review your download before sharing.
             </p>
+            <div id="brandPack"></div>
             <Planner p={p} clip={rights && rendered?.key === renderKey ? rendered.file : null} />
             {p.history.map((s, i) => (
               <p key={i}>{s}</p>

@@ -31,7 +31,8 @@ const manifest = z
         idea: z.string().max(44),
         kind: z.enum(['Tutorial', 'Before and after', 'Announcement']),
         colour: z.string().regex(/^#[0-9a-f]{6}$/i),
-        style: z.enum(['Sunset', 'Orbit', 'Pulse', 'Explainer', 'Showcase', 'Dispatch', 'Shopfront', 'Dressing', 'Detour', 'Task lamp', 'Quarters']),
+        secondary: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
+        style: z.enum(['Sunset', 'Orbit', 'Pulse', 'Explainer', 'Showcase', 'Dispatch', 'Shopfront', 'Dressing', 'Detour', 'Task lamp', 'Quarters','Brand','Brand photos']),
         words: z.array(short).length(3),
         ratio: z.enum(['Vertical', 'Landscape', 'Square']),
         fit: z.enum(['Fit', 'Fill']),
@@ -131,7 +132,11 @@ async function check(a: Assets, p: Project) {
       URL.revokeObjectURL(url);
     }
   }
-  if (a.image) (await picture(a.image)).close();
+  if(p.style==='Brand photos'&&!a.image)throw Error('Restore your photo archive or choose numbered graphics.');
+  if(a.image){
+    const bm=await picture(a.image)
+    try{if(p.style==='Brand photos'&&(bm.width!==960||bm.height!==2880))throw bad()}finally{bm.close()}
+  }
   if (a.voice) {
     const f = a.voice,
       v = new DataView(await f.slice(0, 44).arrayBuffer());
@@ -157,6 +162,7 @@ async function hash(b: ArrayBuffer) {
   return new Uint8Array(await crypto.subtle.digest('SHA-256', b));
 }
 export async function pack({ draft, assets }: Take) {
+  if(draft.style==='Brand photos'&&!assets.image)throw Error('Restore your photo archive before saving.');
   const { id, history, ...project } = draft;
   void id;
   void history;

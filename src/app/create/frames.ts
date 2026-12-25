@@ -1,7 +1,7 @@
 import { draw, formats, type Project } from './local';
 import { silentMp4 } from './silentMp4';
 
-// Only render original, time-addressable graphics. Camera clips and supplied
+// Render time-addressable graphics and approved local photo crops. Camera clips and supplied
 // sound must stay on the synchronised media pipeline.
 export async function frames(
   canvas: HTMLCanvasElement,
@@ -9,6 +9,7 @@ export async function frames(
   bitrate: number,
   signal: AbortSignal,
   update: (percent: number) => void,
+  photos?: ImageBitmap,
 ) {
   if (
     p.source ||
@@ -87,7 +88,7 @@ export async function frames(
         await pause();
         check();
       }
-      draw(canvas, p, stamp(i) / 1000000);
+      draw(canvas, p, stamp(i) / 1000000, undefined, photos);
       const frame = new VideoFrame(canvas, {
         timestamp: stamp(i),
         duration: stamp(i + 1) - stamp(i),
