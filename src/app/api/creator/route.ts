@@ -44,6 +44,10 @@ async function creator(r: Request) {
         const day = result.headers.get('x-resend-daily-quota'),
           month = result.headers.get('x-resend-monthly-quota');
         await result.body?.cancel();
+        if (process.env.VERCEL_ENV === 'preview'){
+          const state=(x:string|null)=>x===null?'missing':/^\d+$/.test(x)?'numeric':'other'
+          console.info('creator-email-check', result.status,state(day),state(month))
+        }
         return (
           !!day &&
           !!month &&
