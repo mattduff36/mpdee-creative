@@ -1,4 +1,6 @@
 'use client';
+import Examples from './Examples';
+import { topics } from './topics';
 import { sample, Starter } from './Starter';
 import { frames } from './frames';
 import Planner from './Planner';
@@ -627,6 +629,17 @@ export default function Editor({ starter = false }: { starter?: boolean }) {
           )}
         </>
       )}
+      {guided && (
+        <Examples
+          preview={incomplete ? undefined : () => play(false)}
+          p={p}
+          busy={busy}
+          choose={(next) => {
+            open(next);
+            say('');
+          }}
+        />
+      )}
       <div className="bench">
         {guided && (
           <Starter
@@ -635,7 +648,7 @@ export default function Editor({ starter = false }: { starter?: boolean }) {
             patch={(changes) => {
               patch(changes);
               const i = changes.words?.findIndex((w, j) => w !== p.words[j]) ?? -1;
-              seek(i < 0 ? 0 : i * 4 + 1);
+              seek(i < 0 ? 0 : (i * length) / 3 + 1);
               say('');
             }}
             advance={advance}
@@ -656,15 +669,17 @@ export default function Editor({ starter = false }: { starter?: boolean }) {
           <canvas ref={canvas} aria-label="Video preview with the three caption blocks" />
           {guided ? (
             <>
-              <p>{p.ratio} &middot; 12 seconds &middot; Silent</p>
+              <p>
+                {p.ratio} &middot; {length} seconds &middot; Silent
+              </p>
               <div className="firstScenes" role="group" aria-label="Check a scene">
                 {p.words.map((w, i) => (
                   <button
                     key={i}
                     disabled={busy}
                     aria-label={'Scene ' + (i + 1) + ' - ' + w}
-                    aria-pressed={Math.floor(time / 4) === i}
-                    onClick={() => seek(i * 4 + 1)}
+                    aria-pressed={Math.floor((time * 3) / length) === i}
+                    onClick={() => seek((i * length) / 3 + 1)}
                   >
                     {['Start', 'Tip', 'Finish'][i]}
                   </button>
@@ -980,7 +995,7 @@ export default function Editor({ starter = false }: { starter?: boolean }) {
                     <option>Sunset</option>
                     <option>Orbit</option>
                     <option>Pulse</option>
-                    {modes.map((m) => (
+                    {[...modes, ...topics.map((t) => t.style)].map((m) => (
                       <option key={m}>{m}</option>
                     ))}
                   </select>

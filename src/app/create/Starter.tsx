@@ -1,3 +1,4 @@
+import { topics } from './topics';
 import { formats, initial, type Project } from './local';
 
 export function sample(): Project {
@@ -23,36 +24,40 @@ export function Starter({
   busy: boolean;
   advance: (upload: boolean) => void;
 }) {
+  const topic = topics.find((item) => item.style === p.style);
+  const step = p.end / 3;
   return (
     <fieldset className="controls firstCopy" disabled={busy}>
       <legend>1 · Shape your story</legend>
       <p>
-        Teach one thing in 12 seconds. Try this filming tip or swap in a problem you know how to
-        solve.
+        {topic?.hint ??
+          'Teach one thing in 12 seconds. Try this filming tip or swap in a problem you know how to solve.'}
       </p>
       <label>
         Topic
         <input
           maxLength={64}
           value={p.title}
-          onChange={(e) => patch({ title: e.target.value, idea: e.target.value })}
+          onChange={(e) => patch({ title: e.target.value, idea: e.target.value.slice(0, 44) })}
         />
       </label>
-      {['Opening question', 'One useful tip', 'What to try next'].map((name, i) => (
-        <label key={name}>
-          <span>
-            {i * 4}–{i * 4 + 4}s
-          </span>
-          {name}
-          <input
-            maxLength={64}
-            value={p.words[i]}
-            onChange={(e) =>
-              patch({ words: p.words.map((w, j) => (i === j ? e.target.value : w)) })
-            }
-          />
-        </label>
-      ))}
+      {(topic?.prompts ?? ['Opening question', 'One useful tip', 'What to try next']).map(
+        (name, i) => (
+          <label key={name}>
+            <span>
+              {i * step}–{i * step + step}s
+            </span>
+            {name}
+            <input
+              maxLength={64}
+              value={p.words[i]}
+              onChange={(e) =>
+                patch({ words: p.words.map((w, j) => (i === j ? e.target.value : w)) })
+              }
+            />
+          </label>
+        ),
+      )}
       <label>
         Where will people watch?
         <select

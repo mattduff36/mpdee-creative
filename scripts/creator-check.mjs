@@ -75,7 +75,7 @@ try {
     title: 'Private',
     idea: 'Demo',
     kind: 'Tutorial',
-    style: 'Sunset',
+    style: 'Shopfront',
     colour: '#ffffff',
     words: ['1', '2', '3'],
     ratio: 'Vertical',
@@ -144,7 +144,9 @@ try {
   const committed = await call(a, log);
   assert.deepEqual(committed.projects[0].journal, [entry]);
   await call(a, log, 409);
-  const second = (await call(a, save)).projects.find((p) => p.id !== first.id);
+  const second = (await call(a, { ...save, data: { ...data, style: 'Dressing' } })).projects.find(
+    (p) => p.id !== first.id,
+  );
   assert.notEqual((await call(a, { ...accessKey, id: second.id })).key, privateKey);
   assert.equal((await call(a, accessKey)).key, privateKey);
   const other = { ...log, id: second.id, revision: 1 };
@@ -168,7 +170,16 @@ try {
   assert.deepEqual(exported.projects.find((p) => p.id === first.id).journal, [entry]);
   await call(a, { ...update, revision: 3 });
   assert.deepEqual((await call(a)).projects.find((p) => p.id === first.id).journal, [entry]);
-  for (let i = 0; i < 3; i++) await call(a, save);
+  for (const style of ['Detour', 'Task lamp', 'Quarters']) {
+    await call(a, { ...save, data: { ...data, style } });
+  }
+  assert.deepEqual((await call(a)).projects.map((p) => p.data.style).sort(), [
+    'Detour',
+    'Dressing',
+    'Quarters',
+    'Shopfront',
+    'Task lamp',
+  ]);
   await call(a, save, 409);
   assert.equal(
     (await call(a, { op: 'remove', id: first.id, actor: x, revision: 4 })).projects.length,
