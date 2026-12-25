@@ -1,4 +1,3 @@
-import Script from 'next/script';
 import Layout from '@/components/Layout';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -80,48 +79,6 @@ function SectionLabel({ number, children }: { number: string; children: string }
 export default function Home() {
   return (
     <>
-        {/* Cross-Domain Google Analytics */}
-        <Script
-          async
-          src="https://www.googletagmanager.com/gtag/js?id=G-FNQX2LJQQE"
-          strategy="afterInteractive"
-        />
-        <Script id="google-analytics-cross-domain" strategy="afterInteractive">
-          {`
-            window.dataLayer = window.dataLayer || [];
-            function gtag(){dataLayer.push(arguments);}
-            gtag('js', new Date());
-            gtag('config', 'G-FNQX2LJQQE', {
-              linker: {
-                domains: ['mpdee.co.uk', 'creative.mpdee.co.uk', 'development.mpdee.co.uk', 'support.mpdee.co.uk']
-              },
-              custom_map: {
-                'custom_parameter_1': 'service_conversion'
-              }
-            });
-            
-            // Track conversions
-            function trackConversion(action) {
-              gtag('event', 'conversion', {
-                'send_to': 'G-FNQX2LJQQE/' + action,
-                'service_type': 'creative',
-                'source_site': 'specialized'
-              });
-            }
-            
-            // Track hub referrals
-            function trackHubReferral() {
-              gtag('event', 'hub_referral', {
-                'service_type': 'creative',
-                'destination': 'hub'
-              });
-            }
-            
-            window.trackConversion = trackConversion;
-            window.trackHubReferral = trackHubReferral;
-          `}
-        </Script>
-        
     <Layout>
       <section className="hero container" aria-labelledby="hero-title">
         <div className="hero-copy">
@@ -140,7 +97,7 @@ export default function Home() {
       <section className="container cutSteps" id="creator-guide" aria-label="How the video editor works">
         <div><small>01 / START</small><h2>Write the hook</h2><p>Plan a three-scene story or choose an MP4 or WebM that you own. Editing happens on your device.</p></div>
         <div><small>02 / EDIT</small><h2>Find the frame</h2><p>Try vertical, square or landscape. Adjust the trim and edit the words viewers see with the sound off.</p></div>
-        <div><small>03 / EXPORT</small><h2>Take it to your feed</h2><p>Download a video, cover and captions. Publish from your own social apps. Save online with a passkey and send short MP4 drafts to Buffer. You decide when to publish.</p></div>
+        <div><small>03 / EXPORT</small><h2>Take it to your feed</h2><p>Download a video, cover and captions. Publish from your own social apps. Online projects are limited to a small pilot. Buffer transfers are paused. You decide when to publish.</p></div>
       </section>
 
       <section

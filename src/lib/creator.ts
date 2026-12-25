@@ -12,8 +12,25 @@ const project = z
     idea: z.string().max(44),
     kind: z.enum(['Tutorial', 'Before and after', 'Announcement']),
     colour: z.string().regex(/^#[0-9a-f]{6}$/i),
-    secondary: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
-        style: z.enum(['Sunset', 'Orbit', 'Pulse', 'Explainer', 'Showcase', 'Dispatch', 'Shopfront', 'Dressing', 'Detour', 'Task lamp', 'Quarters','Brand','Brand photos']),
+    secondary: z
+      .string()
+      .regex(/^#[0-9a-f]{6}$/i)
+      .optional(),
+    style: z.enum([
+      'Sunset',
+      'Orbit',
+      'Pulse',
+      'Explainer',
+      'Showcase',
+      'Dispatch',
+      'Shopfront',
+      'Dressing',
+      'Detour',
+      'Task lamp',
+      'Quarters',
+      'Brand',
+      'Brand photos',
+    ]),
     words: z.array(text).length(3),
     ratio: z.enum(['Vertical', 'Square', 'Landscape']),
     fit: z.enum(['Fit', 'Fill']),
@@ -161,6 +178,20 @@ const response = (data: object, status = 200) =>
     headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' },
   });
 const reject = (status: number) => response({ ok: false }, status);
+// One permanent counter for the whole pilot, independent of key rotation.
+// Existing accounts count. Failed final writes and deletions never release a seat.
+export async function takePilotSeat(pool: Pool) {
+  const result = await pool.query(
+    `insert into creator_budget(key,hits,expires)
+     select 'pilot-v1',count(*)::integer+1,'infinity'::timestamptz from creator_user
+     having count(*) < 25
+     on conflict(key) do update
+     set hits=greatest(creator_budget.hits+1,excluded.hits)
+     where creator_budget.hits < 25 returning hits`,
+  );
+  return result.rowCount === 1;
+}
+
 export function creatorService(
   pool: Pool,
   origin: string,
@@ -173,6 +204,7 @@ export function creatorService(
     sid: string,
     limit: (id: string, max: number, seconds: number) => Promise<boolean>,
   ) => Promise<Response>,
+  policy?: { enrol: boolean; transfers: boolean },
 ) {
   const hash = (s: string) => createHmac('sha256', secret).update(s).digest('hex');
   const auth = betterAuth({
@@ -212,6 +244,8 @@ export function creatorService(
               return { userId: user.id };
             }
             if (!z.string().uuid().safeParse(user.id).success) throw Error('Registration expired');
+            if (policy && (!policy.enrol || !(await takePilotSeat(pool))))
+              throw Error('Pilot closed');
             const created = await ctx.context.internalAdapter.createUser(
               {
                 name: user.name,
@@ -268,6 +302,13 @@ export function creatorService(
     if (path === '/api/creator/buffer' || callback) {
       if (!social || (!callback && (r.method !== 'POST' || r.headers.get('origin') !== origin)))
         return reject(403);
+      if (
+        policy &&
+        !policy.transfers &&
+        (callback ||
+          !['calendar', 'disconnect', 'status'].includes(r.headers.get('x-action') || ''))
+      )
+        return reject(503);
       const account = await auth.api.getSession({ headers });
       if (
         !account ||
@@ -290,6 +331,11 @@ export function creatorService(
       const parsed = input.safeParse(await r.json().catch(() => null));
       if (!parsed.success) return reject(400);
       body = parsed.data;
+      if (
+        policy &&
+        (body.op === 'code' || body.op === 'verify' || (body.op === 'register' && !policy.enrol))
+      )
+        return reject(503);
       if (!(await allow('ip' + ip, 50, 60))) return reject(429);
       if (body.op === 'login' || body.op === 'register' || body.op === 'backup') {
         const current = await auth.api.getSession({ headers });
@@ -309,12 +355,23 @@ export function creatorService(
         const register = body.op !== 'login';
         if (!(await allow('key' + ip, 24, 900))) return reject(429);
         if (!verify) {
-          if (!(await allow('keyOptions', 2000, 86400))) return reject(429);
+          if (
+            !(await allow(
+              policy && body.op === 'register' ? 'pilotOptions' : 'keyOptions',
+              policy ? (body.op === 'register' ? 60 : 250) : 2000,
+              86400,
+            ))
+          )
+            return reject(429);
           await pool.query('delete from creator_verification where "expiresAt"<now()');
           await pool.query('delete from creator_session where "expiresAt"<now()');
           await pool.query('delete from creator_budget where expires<now()');
         }
-        if (verify && body.op === 'register' && !(await allow('registrations', 100, 86400)))
+        if (
+          verify &&
+          body.op === 'register' &&
+          !(await allow('registrations', policy ? 30 : 100, 86400))
+        )
           return reject(429);
         const path = register
           ? verify
@@ -379,7 +436,17 @@ export function creatorService(
       !session ||
       (!session.user.emailVerified && !session.user.email.endsWith('@creator.invalid'))
     ) {
-      if (!body) return response({ signed: false, available: await available() });
+      if (!body) {
+        let enrol = !policy;
+        if (policy?.enrol) {
+          const seats = await pool.query(
+            `select (select count(*) from creator_user)<25 and
+             not exists(select 1 from creator_budget where key='pilot-v1' and hits>=25) as open`,
+          );
+          enrol = seats.rows[0].open === true;
+        }
+        return response({ signed: false, available: policy ? false : await available(), enrol });
+      }
       return reject(401);
     }
     const who = session.user.id;

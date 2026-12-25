@@ -28,11 +28,12 @@ export default function Cloud({
   onAccount: (value: string) => void;
 }) {
   const [state, set] = useState<Account | null>(null),
+    [enrol, admit] = useState(false),
     [ready, enable] = useState(false),
     [email, mail] = useState(''),
     [otp, code] = useState(''),
     [waiting, wait] = useState(false),
-    [msg, say] = useState('Check availability to sign in or create an account.'),
+    [msg, say] = useState('Check availability to sign in.'),
     [issued, issue] = useState(false);
   const running = useRef(false),
     last = useRef(Date.now());
@@ -45,6 +46,7 @@ export default function Cloud({
     mail('');
     code('');
     issue(false);
+    admit(false);
     enable(false);
   }
   useEffect(() => {
@@ -145,6 +147,11 @@ export default function Cloud({
         });
       }
       if (!r.ok) {
+        if (r.status === 503 && op === 'register') {
+          admit(false);
+          say('Registration unavailable. You can edit and export locally without an account.');
+          return;
+        }
         if (r.status === 401 || r.status === 403) {
           if (state) close();
           say(
@@ -223,6 +230,7 @@ export default function Cloud({
       }
       if (!result.signed) {
         if (state) close();
+        admit(result.enrol === true);
         enable(!!result.available);
         say(
           result.available
@@ -298,17 +306,23 @@ export default function Cloud({
         {state ? 'Creator account · ' + state.email : 'Creator account · online text drafts'}
       </summary>
       <p>
-        Use a passkey to create a private account. Keep a synced passkey or add a second device. We
-        cannot recover lost passkeys. Save up to five projects with titles, captions and settings.
-        Footage stays on your device unless you send it to Buffer.
+        Online accounts are limited to a small pilot. Keep a synced passkey or add a second device.
+        We cannot recover lost passkeys. Save up to five projects with titles, captions and
+        settings. Footage stays on your device unless you send it to Buffer.
       </p>
       <p aria-live="polite">{msg}</p>
       <fieldset disabled={blocked || waiting}>
         {!state && (
           <>
-            <button className="primary" onClick={() => act('register')}>
-              Create with passkey
-            </button>
+            {enrol ? (
+              <button className="primary" onClick={() => act('register')}>
+                Create with passkey
+              </button>
+            ) : (
+              <p>
+                New accounts are closed. You can edit and export on this device without signing in.
+              </p>
+            )}
             <button onClick={() => act('login')}>Sign in with passkey</button>
           </>
         )}

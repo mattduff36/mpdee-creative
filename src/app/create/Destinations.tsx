@@ -109,6 +109,12 @@ export default function Destinations({
         signal: AbortSignal.timeout(55000),
       });
       if (!res.ok) {
+        if (res.status === 503) {
+          say(
+            'Buffer transfer unavailable. Check receipts before retrying or use the download pack.',
+          );
+          return;
+        }
         if (res.status === 401 || res.status === 403) {
           update(null);
           say(
@@ -193,8 +199,9 @@ export default function Destinations({
         background posting. Never connect the MPDEE owner account.
       </p>
       <p>
-        Draft transfer is experimental. Check receipts in Buffer. Manage individual channel access
-        in Buffer, then reconnect here. Automatic posting and scheduling are off.
+        Draft transfer is limited to authorised pilots and may be paused. Check receipts in Buffer.
+        Manage individual channel access in Buffer, then reconnect here. Automatic posting and
+        scheduling are off.
       </p>
       <fieldset disabled={busy}>
         <button onClick={() => run('status')}>Refresh destinations</button>

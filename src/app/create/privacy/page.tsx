@@ -26,9 +26,8 @@ export default function Privacy() {
       </p>
       <h2>Site analytics</h2>
       <p>
-        Our public homepage uses Google Analytics to measure visits and referrals across MPDEE
-        sites. The editor opens in a separate page without that analytics script. See{' '}
-        <a href="https://policies.google.com/privacy">Google’s privacy policy</a>.
+        Google Analytics is off on the Creative homepage and editor. Hosting providers still process
+        technical requests to serve the site and help keep it secure.
       </p>
       <h2>Local editing</h2>
       <p>
@@ -91,11 +90,12 @@ export default function Privacy() {
       </p>
       <h2>Buffer is optional</h2>
       <p>
-        Connecting opens Buffer’s own consent screen. We store a short-lived encrypted authorisation
-        for the current session, eligible channel details and draft receipts. This authorisation
-        expires within an hour. We send the selected MP4, title, post text and relevant settings to
-        Buffer when you confirm a draft transfer. This may make them visible to members of your
-        Buffer organisation. We do not publish them automatically.
+        New connections and draft transfers are paused. When enabled, connecting opens Buffer’s own
+        consent screen. We store a short-lived encrypted authorisation for the current session,
+        eligible channel details and draft receipts. This authorisation expires within an hour. We
+        send the selected MP4, title, post text and relevant settings to Buffer when you confirm a
+        draft transfer. This may make them visible to members of your Buffer organisation. We do not
+        publish them automatically.
       </p>
       <p>
         Disconnect in Studio to remove the local connection. You can also revoke the app in Buffer’s

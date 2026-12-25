@@ -77,6 +77,10 @@ export async function creator(r: Request) {
           if (!sent.ok) throw Error('Email unavailable');
         },
         distribution(pool, secret),
+        {
+          enrol: process.env.CREATOR_PILOT === 'open-25',
+          transfers: process.env.CREATOR_TRANSFERS === 'draft-only',
+        },
       );
     }
     return await handler(r);
