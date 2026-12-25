@@ -1,5 +1,6 @@
 'use client';
 import { sample, Starter } from './Starter';
+import { frames } from './frames';
 import Planner from './Planner';
 import { candidates, makeRecorder, container } from './recording';
 import Brief from './Brief';
@@ -286,6 +287,37 @@ export default function Editor({ starter = false }: { starter?: boolean }) {
     let sink: MediaStreamAudioDestinationNode | undefined;
     let context: AudioContext | undefined, track: AudioBufferSourceNode | undefined;
     let recorder: MediaRecorder | undefined, source: MediaStream | undefined;
+    const bitrate = compact
+      ? Math.min(2600000, Math.max(290000, Math.floor(23000000 / length - 140000)))
+      : 3400000;
+    const deliver = async (blob: Blob) => {
+      if (!blob.size || ac.signal.aborted) throw Error('No recording produced. Please retry.');
+      const ext = await container(blob);
+      if (ac.signal.aborted) throw Error('Cancelled.');
+
+      const file = new File([blob], 'studio-' + p.network + '.' + ext, {
+        type: ext === 'mp4' ? 'video/mp4' : 'video/webm',
+      });
+      download(file, file.name);
+      keep({ key: renderKey, file });
+      if (navigator.canShare?.({ files: [file] })) share(file);
+      patch({
+        history: [
+          new Date().toLocaleString('en-GB') + ' · ' + p.network + ' · ' + p.ratio + ' · ' + ext,
+          ...p.history,
+        ].slice(0, 10),
+      });
+      say(
+        (ext === 'webm'
+          ? 'WebM download requested. Check app support. Renaming it will not convert it to MP4.'
+          : 'MP4 download requested. Check playback and sound before posting.') +
+          ' ' +
+          formats[p.ratio].join(' × ') +
+          ' · ' +
+          (file.size / 1048576).toFixed(1) +
+          ' MiB.',
+      );
+    };
     const stop = () => {
       if (document.hidden) ac.abort();
     };
@@ -298,6 +330,17 @@ export default function Editor({ starter = false }: { starter?: boolean }) {
           );
         share(null);
         keep(null);
+        if (!p.source && !voice && !still && support?.startsWith('video/mp4')) {
+          say('Rendering frames. Keep this tab visible.');
+          const mp4 = await frames(c, p, bitrate, ac.signal, progress);
+          if (ac.signal.aborted || document.hidden) throw Error('Stopped. No video downloaded.');
+          if (mp4) {
+            await deliver(mp4);
+            return;
+          }
+          progress(0);
+          say('Using real-time recording instead. Keep this tab visible.');
+        }
         stream = new MediaStream();
       }
       if (p.source && audioGraph.current) await audioGraph.current.ctx.resume();
@@ -365,12 +408,7 @@ export default function Editor({ starter = false }: { starter?: boolean }) {
           source = cap.call(v);
           source.getAudioTracks().forEach((t) => capture.addTrack(t));
         }
-        recorder = makeRecorder(
-          capture,
-          compact
-            ? Math.min(2600000, Math.max(290000, Math.floor(23000000 / length - 140000)))
-            : 3400000,
-        );
+        recorder = makeRecorder(capture, bitrate);
         const r = recorder;
         done = new Promise<void>((ok) => {
           r.onstop = () => ok();
@@ -431,32 +469,7 @@ export default function Editor({ starter = false }: { starter?: boolean }) {
           ),
         ]);
         const blob = new Blob(chunks, { type: recorder.mimeType });
-        if (!blob.size || ac.signal.aborted) throw Error('No recording produced. Please retry.');
-        const ext = await container(blob);
-        if (ac.signal.aborted) throw Error('Cancelled.');
-
-        const file = new File([blob], 'studio-' + p.network + '.' + ext, {
-          type: ext === 'mp4' ? 'video/mp4' : 'video/webm',
-        });
-        download(file, file.name);
-        keep({ key: renderKey, file });
-        if (navigator.canShare?.({ files: [file] })) share(file);
-        patch({
-          history: [
-            new Date().toLocaleString('en-GB') + ' · ' + p.network + ' · ' + p.ratio + ' · ' + ext,
-            ...p.history,
-          ].slice(0, 10),
-        });
-        say(
-          (ext === 'webm'
-            ? 'WebM download requested. Check app support. Renaming it will not convert it to MP4.'
-            : 'MP4 download requested. Check playback and sound before posting.') +
-            ' ' +
-            formats[p.ratio].join(' × ') +
-            ' · ' +
-            (file.size / 1048576).toFixed(1) +
-            ' MiB.',
-        );
+        await deliver(blob);
       } else say('Preview complete.');
     } catch (e) {
       if (limitHit) say('Recording stopped at 32 MiB. Trim the clip or select smaller export.');
@@ -697,7 +710,7 @@ export default function Editor({ starter = false }: { starter?: boolean }) {
                   ? 'Fill in the topic and all three lines to continue.'
                   : !status
                     ? rights
-                      ? 'Ready. Keep this tab visible for 12 seconds.'
+                      ? 'Ready. Keep this tab visible until the download starts.'
                       : 'You can use this sample. Tick the box to enable export.'
                     : status}
               </p>
@@ -1069,7 +1082,7 @@ export default function Editor({ starter = false }: { starter?: boolean }) {
             </button>
             <p>
               Up to 50 MiB input, 32 MiB recorded output. Keep this tab visible. MOV support depends
-              on your device. Video export runs in real time. Trim points are approximate. Keep
+              on your device. Some exports run in real time. Trim points are approximate. Keep
               private material out of the source clip. Motion templates are silent unless you attach
               a recording. Your browser chooses MP4 or WebM. Review your download before sharing.
             </p>
