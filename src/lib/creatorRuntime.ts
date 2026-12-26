@@ -1,6 +1,6 @@
 import { distribution } from './creatorDistribution';
 import { Pool } from 'pg';
-import { creatorService } from './creator';
+import { creatorService, pilotPolicy } from './creator';
 let handler: ReturnType<typeof creatorService> | undefined;
 let check: Promise<boolean> | undefined;
 let until = 0;
@@ -78,7 +78,7 @@ export async function creator(r: Request) {
         },
         distribution(pool, secret),
         {
-          enrol: process.env.CREATOR_PILOT === 'open-25',
+          ...pilotPolicy(process.env.CREATOR_PILOT, process.env.CREATOR_INVITE_HASHES),
           transfers: process.env.CREATOR_TRANSFERS === 'draft-only',
         },
       );

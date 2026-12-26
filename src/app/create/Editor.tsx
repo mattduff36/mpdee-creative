@@ -1319,7 +1319,7 @@ export default function Editor({
           </button>
           <p>
             Optional account · Save online and open the publication calendar to plan dates.
-            New accounts and Buffer transfers are on hold. Automatic publishing is
+            Check Creator account for pilot availability. Buffer transfers are on hold. Automatic publishing is
             unavailable.
           </p>
         </section>

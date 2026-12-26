@@ -2,7 +2,8 @@ import { passkey } from '@better-auth/passkey';
 import { Pool } from 'pg';
 import { betterAuth } from 'better-auth';
 import { emailOTP } from 'better-auth/plugins';
-import { createHmac, randomUUID } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 const platform = z.enum(['YouTube', 'Facebook', 'Instagram', 'TikTok']);
 const text = z.string().max(64);
@@ -147,6 +148,7 @@ const input = z.discriminatedUnion('op', [
   z
     .object({
       op: z.enum(['register', 'login', 'backup']),
+      invitation: z.string().max(64).optional(),
       actor: z.string().optional(),
       credential: z.record(z.string(), z.unknown()).optional(),
     })
@@ -178,18 +180,72 @@ const response = (data: object, status = 200) =>
     headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' },
   });
 const reject = (status: number) => response({ ok: false }, status);
+type PilotLimit = 5 | 10 | 25;
+
+type PilotPolicy = { enrol: boolean; limit?: PilotLimit; invites?: string[] };
+
+export function pilotPolicy(mode?: string, hashes?: string): PilotPolicy {
+  if (mode === 'open-25') return { enrol: true, limit: 25 };
+  if (mode !== 'invite-5' && mode !== 'invite-10') return { enrol: false };
+  const limit = mode === 'invite-5' ? 5 : 10;
+  const invites = hashes?.split(',') ?? [];
+  if (
+    !invites.length ||
+    invites.length > limit ||
+    new Set(invites).size !== invites.length ||
+    invites.some((v) => !/^[a-f0-9]{64}$/.test(v))
+  )
+    return { enrol: false };
+  return { enrol: true, limit, invites };
+}
+
+async function pilotAvailable(pool: Pool, { limit = 25, invites }: PilotPolicy) {
+  const seats = await pool.query(
+    `select (select count(*) from creator_user)<$1::int and
+     not exists(select 1 from creator_budget where key='pilot-v1' and hits>=$1::int)
+     and ($2::text[] is null or exists(
+       select 1 from unnest($2::text[]) as allowed(digest)
+       where not exists(select 1 from creator_budget where key='invite:'||allowed.digest)
+     )) as open`,
+    [limit, invites ?? null],
+  );
+  return seats.rows[0].open === true;
+}
+
 // One permanent counter for the whole pilot, independent of key rotation.
 // Existing accounts count. Failed final writes and deletions never release a seat.
-export async function takePilotSeat(pool: Pool) {
-  const result = await pool.query(
-    `insert into creator_budget(key,hits,expires)
+export async function takePilotSeat(pool: Pool, limit: PilotLimit = 25, digest?: string) {
+  if (limit !== 25 && !digest) return false;
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    if (digest) {
+      const claim = await client.query(
+        "insert into creator_budget(key,hits,expires) values($1,1,'infinity') on conflict do nothing",
+        ['invite:' + digest],
+      );
+      if (!claim.rowCount) {
+        await client.query('rollback');
+        return false;
+      }
+    }
+    const result = await client.query(
+      `insert into creator_budget(key,hits,expires)
      select 'pilot-v1',count(*)::integer+1,'infinity'::timestamptz from creator_user
-     having count(*) < 25
+     having count(*) < $1::int
      on conflict(key) do update
      set hits=greatest(creator_budget.hits+1,excluded.hits)
-     where creator_budget.hits < 25 returning hits`,
-  );
-  return result.rowCount === 1;
+     where creator_budget.hits < $1::int returning hits`,
+      [limit],
+    );
+    await client.query(result.rowCount ? 'commit' : 'rollback');
+    return result.rowCount === 1;
+  } catch (error) {
+    await client.query('rollback');
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export function creatorService(
@@ -204,8 +260,9 @@ export function creatorService(
     sid: string,
     limit: (id: string, max: number, seconds: number) => Promise<boolean>,
   ) => Promise<Response>,
-  policy?: { enrol: boolean; transfers: boolean },
+  policy?: PilotPolicy & { transfers: boolean },
 ) {
+  const invitation = new AsyncLocalStorage<string | undefined>();
   const hash = (s: string) => createHmac('sha256', secret).update(s).digest('hex');
   const auth = betterAuth({
     database: pool,
@@ -244,7 +301,10 @@ export function creatorService(
               return { userId: user.id };
             }
             if (!z.string().uuid().safeParse(user.id).success) throw Error('Registration expired');
-            if (policy && (!policy.enrol || !(await takePilotSeat(pool))))
+            if (
+              policy &&
+              (!policy.enrol || !(await takePilotSeat(pool, policy.limit, invitation.getStore())))
+            )
               throw Error('Pilot closed');
             const created = await ctx.context.internalAdapter.createUser(
               {
@@ -351,6 +411,18 @@ export function creatorService(
           ]);
           if (count.rows.length >= 3) return reject(409);
         } else if (current) return reject(409);
+        let digest: string | undefined;
+        if (body.op === 'register' && policy?.invites) {
+          digest = createHash('sha256')
+            .update(body.invitation ?? '')
+            .digest('hex');
+          if (!policy.invites.includes(digest)) return reject(403);
+          if (!(await pilotAvailable(pool, { ...policy, invites: [digest] }))) return reject(503);
+        }
+        // A stale registration page must not issue challenges when full.
+        // Final admission still uses the atomic counter after verification.
+        if (policy && !digest && body.op === 'register' && !(await pilotAvailable(pool, policy)))
+          return reject(503);
         const verify = !!body.credential;
         const register = body.op !== 'login';
         if (!(await allow('key' + ip, 24, 900))) return reject(429);
@@ -380,18 +452,17 @@ export function creatorService(
           : verify
             ? 'verify-authentication'
             : 'generate-authenticate-options';
-        const result = await auth.handler(
-          new Request(origin + '/api/creator/passkey/' + path, {
-            method: verify ? 'POST' : 'GET',
-            headers,
-            body: verify
-              ? JSON.stringify({
-                  response: body.credential,
-                  ...(register ? { createSession: true } : {}),
-                })
-              : undefined,
-          }),
-        );
+        const passkeyRequest = new Request(origin + '/api/creator/passkey/' + path, {
+          method: verify ? 'POST' : 'GET',
+          headers,
+          body: verify
+            ? JSON.stringify({
+                response: body.credential,
+                ...(register ? { createSession: true } : {}),
+              })
+            : undefined,
+        });
+        const result = await invitation.run(digest, () => auth.handler(passkeyRequest));
         if (!result.ok) return reject(401);
         const res = response(verify ? { ok: true } : { options: await result.json() });
         for (const cookie of result.headers.getSetCookie())
@@ -438,14 +509,13 @@ export function creatorService(
     ) {
       if (!body) {
         let enrol = !policy;
-        if (policy?.enrol) {
-          const seats = await pool.query(
-            `select (select count(*) from creator_user)<25 and
-             not exists(select 1 from creator_budget where key='pilot-v1' and hits>=25) as open`,
-          );
-          enrol = seats.rows[0].open === true;
-        }
-        return response({ signed: false, available: policy ? false : await available(), enrol });
+        if (policy?.enrol) enrol = await pilotAvailable(pool, policy);
+        return response({
+          signed: false,
+          available: policy ? false : await available(),
+          enrol,
+          invitation: enrol && !!policy?.invites,
+        });
       }
       return reject(401);
     }

@@ -28,6 +28,8 @@ export default function Cloud({
   onAccount: (value: string) => void;
 }) {
   const [state, set] = useState<Account | null>(null),
+    [invited, requireInvite] = useState(false),
+    [invite, setInvite] = useState(''),
     [enrol, admit] = useState(false),
     [ready, enable] = useState(false),
     [email, mail] = useState(''),
@@ -43,6 +45,7 @@ export default function Cloud({
     set(null);
     onAccount('');
     open(initial());
+    setInvite('');
     mail('');
     code('');
     issue(false);
@@ -100,6 +103,7 @@ export default function Cloud({
     say('Checking…');
     try {
       let body: Record<string, unknown> = { op, actor: state?.actor };
+      if (op === 'register' && invited) body.invitation = invite.trim();
       if (op === 'code' || op === 'verify')
         body = { op, email, ...(op === 'verify' ? { otp } : {}) };
       if (op === 'journal') body.journal = journal;
@@ -147,6 +151,13 @@ export default function Cloud({
         });
       }
       if (!r.ok) {
+        if (invited && op === 'register' && [401, 403, 503].includes(r.status)) {
+          setInvite('');
+          say(
+            'Check your invitation. It may have been used or registration may have closed. You can still edit locally.',
+          );
+          return;
+        }
         if (r.status === 503 && op === 'register') {
           admit(false);
           say('Registration unavailable. You can edit and export locally without an account.');
@@ -230,15 +241,19 @@ export default function Cloud({
       }
       if (!result.signed) {
         if (state) close();
+        requireInvite(result.invitation === true);
         admit(result.enrol === true);
         enable(!!result.available);
         say(
           result.available
             ? 'Use your email to create or reopen a workspace.'
-            : 'Email codes are currently unavailable. Use a passkey or keep working locally.',
+            : result.invitation
+              ? 'Use your invitation once to create an account. Already registered? Sign in with a passkey.'
+              : 'Email codes are currently unavailable. Use a passkey or keep working locally.',
         );
         return;
       }
+      setInvite('');
       if (state && state.actor !== result.actor) {
         close();
         say('Account changed. Reopen the workspace.');
@@ -291,6 +306,7 @@ export default function Cloud({
         'Could not confirm this request. Check your workspace before retrying. Local editing remains available.',
       );
     } finally {
+      if (op === 'register') setInvite('');
       wait(false);
       running.current = false;
     }
@@ -298,6 +314,7 @@ export default function Cloud({
   return (
     <details
       onToggle={(e) => {
+        if (e.target === e.currentTarget && !e.currentTarget.open) setInvite('');
         if (e.target === e.currentTarget && e.currentTarget.open && !state && !ready)
           void act('read');
       }}
@@ -315,9 +332,27 @@ export default function Cloud({
         {!state && (
           <>
             {enrol ? (
-              <button className="primary" onClick={() => act('register')}>
-                Create with passkey
-              </button>
+              <>
+                {invited && (
+                  <label>
+                    One-use pilot invitation
+                    <input
+                      type="password"
+                      autoComplete="off"
+                      maxLength={64}
+                      value={invite}
+                      onChange={(e) => setInvite(e.target.value)}
+                    />
+                  </label>
+                )}
+                <button
+                  className="primary"
+                  disabled={invited && !invite.trim()}
+                  onClick={() => act('register')}
+                >
+                  Create with passkey
+                </button>
+              </>
             ) : (
               <p>
                 New accounts are closed. You can edit and export on this device without signing in.
