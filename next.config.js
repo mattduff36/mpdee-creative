@@ -1,5 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // An unset public variable can leave the dormant local pilot in a browser chunk.
+  env: {
+    NEXT_PUBLIC_LOCAL_FILM_TEST:
+      !process.env.VERCEL && process.env.NEXT_PUBLIC_LOCAL_FILM_TEST === '1' ? '1' : '0',
+  },
   outputFileTracingRoot: __dirname,
   trailingSlash: false,
   async headers() {
