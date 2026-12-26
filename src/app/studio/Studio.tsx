@@ -20,6 +20,7 @@ import {
   Check,
 
 } from "lucide-react";
+import OwnerLab from "./OwnerLab";
 import Overview from "./Overview";
 import Commerce from "./Commerce";
 export type Video = {
@@ -365,6 +366,7 @@ export default function Studio({
           <>
             {page === 0 && (
               <>
+                {s && <OwnerLab s={s} jobs={data.jobs} history={data.history}/> }
                 {s && <Overview snapshot={s} settings={data.settings} navigate={navigate} when={when}/>}
                 <section className="commerce-shortcut" aria-labelledby="commerce-shortcut">
                   <div>

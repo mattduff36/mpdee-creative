@@ -544,3 +544,11 @@
     font-size: 12px;
   }
 }
+.ownerLab {background:white;border:1px solid #ced6ea;border-radius:18px;padding:16px;margin:16px 0;color:#172749;overflow-wrap:anywhere}
+.ownerLab summary {font-weight:700;cursor:pointer;min-height:44px;padding:12px 0;color:#203f93}
+.ownerLab details {border-top:1px solid #e0e6f2}
+.ownerLab label,.ownerLab p {display:block;font-size:15px;line-height:1.55;margin:12px 0}
+.ownerLab input,.ownerLab textarea,.ownerLab select {display:block;width:100%;min-width:0;min-height:44px;box-sizing:border-box;border:1px solid #687594;background:white;color:#15274b;border-radius:8px;padding:9px;font-size:16px}
+.ownerLab button {background:#2045a2;color:white;border-radius:10px;min-height:46px;padding:10px;margin:5px 8px 5px 0;white-space:normal}
+.ownerLab button:disabled {background:#52617b;opacity:1}
+.ownerLab :focus-visible {outline:3px solid #ad4900;outline-offset:2px}
