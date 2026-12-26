@@ -4,6 +4,7 @@ import {download,initial,inspectFile,destinations,type Network} from '../local';
 import {picture} from '../device';
 import FirstFilm from './FirstFilm';
 import {encodeDraft,readDraft} from './draft';
+import { PostReview } from '../PostReview';
 import Planner from '../Planner';
 import {voiceReview} from '../voiceReview';
 import {paint} from './paint';
@@ -236,5 +237,6 @@ export default function Story(){
         </fieldset>}
       </div>
     </div>
+    <PostReview />
   </main>
 }

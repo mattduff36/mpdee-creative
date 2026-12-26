@@ -9,6 +9,7 @@ import { frames } from './frames';
 import dynamic from 'next/dynamic';
 import { branded } from './brand';
 const Business = dynamic(() => import('./Business'));
+import { PostReview } from './PostReview';
 import Planner from './Planner';
 import { candidates, makeRecorder, container } from './recording';
 import Brief from './Brief';
@@ -1323,6 +1324,7 @@ export default function Editor({
           </p>
         </section>
       )}
+      <PostReview key={online || "signed-out"} />
       <footer id="privacy">
         <h2>Private by design</h2>
         <p>

@@ -120,7 +120,7 @@ export default function Planner({ p, clip, track }: { p: Project; clip: File | n
             ? 'WebM video. Check destination support. Renaming does not convert it to MP4.'
             : 'MP4 video. Verify playback and sound before publishing.',
           'Video SHA-256 '+revisionId,
-          'Keep Post checks.csv private. After publishing, add each native post ID and URL. Record cumulative counts at 24, 48 and 72 hours in UTC. Leave missing figures blank. Use zero only if reported.',
+          'Keep Post checks.csv private. Use UTC YYYY-MM-DD HH:MM and plain text IDs. Return to Already posted? in the editor to compare completed sheets. After publishing, add each native post ID and URL. Record cumulative counts at 24, 48 and 72 hours in UTC. Leave missing figures blank. Use zero only if reported.',
           'Compare the same channel at the same age. Verify public visibility before changing a hook. If distribution is healthy but completion is weak, test one different opening. If completion is strong and clicks are weak, test one clearer closing action.',
           'Manual upload only. Nothing has been posted or scheduled.',
           'One shared video. Review playback, file compatibility, captions and rights before posting.',
