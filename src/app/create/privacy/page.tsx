@@ -58,6 +58,14 @@ export default function Privacy() {
       </p>
       <h2>Invited AI film trial</h2>
       <p>
+        Each new request requires consent to AI operator review. An AI operator using OpenAI can
+        read your idea, check sources, start production, assess the film and deliver it to your
+        account without a human reviewer. MPDEE can also review work privately. AI can make
+        mistakes. Do not include personal or confidential information. You can use the local editor
+        without opting in. Removing your request stops pending delivery. Keep a copy of any film you
+        want before removal.
+      </p>
+      <p>
         With your consent we store your selected example or original idea, request time, status and
         completed film against your account. An MPDEE operator starts production and checks results.
         For original ideas the operator first verifies a fact card. OpenAI processes the reviewed

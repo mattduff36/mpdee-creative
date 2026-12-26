@@ -108,7 +108,14 @@ export default function Cloud({
       if (op === 'code' || op === 'verify')
         body = { op, email, ...(op === 'verify' ? { otp } : {}) };
       if (op === 'film')
-        body = { ...body, op: idea ? 'originalFilm' : 'film', subject, idea, consent: true };
+        body = {
+          ...body,
+          op: idea ? 'originalFilm' : 'film',
+          subject,
+          idea,
+          consent: true,
+          review: 'ai-v1',
+        };
       if (op === 'journal') body.journal = journal;
       if (op === 'save') {
         const data: Partial<Project> = { ...draft };

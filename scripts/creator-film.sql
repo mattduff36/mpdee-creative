@@ -8,6 +8,7 @@ create table creator_film (
  check ((subject is not distinct from 'original')=(idea is not null)),
  check (idea is null or char_length(idea) between 12 and 300),
  requested timestamptz,
+ review_optin text check (review_optin='ai-v1'),
  credits text check (credits is null or char_length(credits) between 1 and 1800),
  check ((state='ready')=(credits is not null)),
  digest text,

@@ -148,6 +148,7 @@ const input = z.discriminatedUnion('op', [
         .regex(/^[^\p{Cc}\p{Cf}<>@]+$/u)
         .refine((s) => !/(?:https?:|www\.|\d[\d ()+-]{7,}\d)/i.test(s)),
       consent: z.literal(true),
+      review: z.literal('ai-v1'),
     })
     .strict(),
   z
@@ -156,6 +157,7 @@ const input = z.discriminatedUnion('op', [
       actor,
       subject: z.enum(['canal', 'car', 'wind']),
       consent: z.literal(true),
+      review: z.literal('ai-v1'),
     })
     .strict(),
   z.object({ op: z.literal('withdrawFilm'), actor }).strict(),
@@ -584,13 +586,13 @@ export function creatorService(
       if (body.op === 'film' || body.op === 'originalFilm') {
         if (!policy.invites || policy.limit !== 5 || !policy.enrol) return reject(503);
         const result = await pool.query(
-          "update creator_film set state='queued',subject=$2,idea=$3,requested=now() where owner_id=$1 and state='eligible' returning job",
+          "update creator_film set state='queued',review_optin='ai-v1',subject=$2,idea=$3,requested=now() where owner_id=$1 and state='eligible' returning job",
           [who, body.subject, body.subject === 'original' ? body.idea : null],
         );
         if (!result.rowCount) return reject(409);
       } else if (body.op === 'withdrawFilm') {
         const result = await pool.query(
-          "update creator_film set state='withdrawn',subject=null,idea=null,credits=null,movie=null,digest=null,requested=null where owner_id=$1 and state not in ('eligible','withdrawn')",
+          "update creator_film set state='withdrawn',review_optin=null,subject=null,idea=null,credits=null,movie=null,digest=null,requested=null where owner_id=$1 and state not in ('eligible','withdrawn')",
           [who],
         );
         if (!result.rowCount) return reject(409);
@@ -721,7 +723,7 @@ export function creatorService(
         ? {
             film: (
               await pool.query(
-                'select state,subject,idea,requested,credits,digest,octet_length(movie) as bytes,reads from creator_film where owner_id=$1',
+                'select state,subject,idea,requested,review_optin,credits,digest,octet_length(movie) as bytes,reads from creator_film where owner_id=$1',
                 [who],
               )
             ).rows[0],

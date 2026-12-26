@@ -170,7 +170,9 @@ export default function TeamFilm({
           <label>
             <input type="checkbox" checked={ok} onChange={(e) => approve(e.target.checked)} /> I
             agree to MPDEE processing this {original ? 'idea' : 'sample'} with OpenAI and Pixabay
-            and reviewing the result privately.{' '}
+            and to an AI operator reading my request, checking the facts, starting production,
+            reviewing the film and delivering it privately without a human review. I understand that
+            AI can make mistakes and I must check the film before sharing.{' '}
             <a href="/create/privacy" target="_blank" rel="noreferrer">
               How this works
             </a>
