@@ -21,3 +21,6 @@
 .storyMaker .sceneTimes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .storyMaker [role=alert]{color:#952713;font-weight:bold}
 @media(max-width:740px){.storyMaker .filmDesk{display:block}.storyMaker section{position:static}.storyMaker fieldset{padding:12px}.storyMaker canvas{max-height:38vh}}
+
+.storyMaker section.firstFilm{position:static;margin-top:20px}
+.storyMaker .firstFilm a[download]{display:block;padding:14px;text-align:center;font-weight:700}

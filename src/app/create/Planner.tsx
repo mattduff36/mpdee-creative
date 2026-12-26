@@ -8,7 +8,7 @@ const checks: Record<Network, string> = {
   Facebook: 'Confirm the Page, Reel audience and caption.',
   TikTok: 'Review cover, AI label, permissions and caption.',
 };
-export default function Planner({ p, clip, track }: { p: Project; clip: File | null; track?: {srt:string; times:number[]} }) {
+export default function Planner({ p, clip, track }: { p: Project; clip: File | null; track?: {srt:string; times:number[];sourceCredit?:string} }) {
   const [chosen, select] = useState<Network[]>([]),
     [message, say] = useState(''),
     [busy, work] = useState(false);
@@ -68,7 +68,7 @@ export default function Planner({ p, clip, track }: { p: Project; clip: File | n
       };
       if (cover?.image) files['cover.jpg'] = new Uint8Array(await cover.image.arrayBuffer());
       const guidance = [
-        'You confirmed usage rights in Studio. Keep the source permissions with your private project.',
+        ...(track?.sourceCredit ? ['Source and usage rights need review before publication.',track.sourceCredit] : ['You confirmed usage rights in Studio. Keep the source permissions with your private project.']),
         'Check permission to publish each face, voice, photograph and recording on the chosen channels.',
         'Include any required credits in each caption. Verify advertising and AI disclosures before posting.',
         'Disclosure review - ' + disclosure,
@@ -99,7 +99,8 @@ export default function Planner({ p, clip, track }: { p: Project; clip: File | n
               captions: 'captions.srt',
               cover: cover?.image ? 'cover.jpg' : null,
               coverSeconds: cover?.seconds ?? null,
-              rights: 'creator confirmed at export',
+              rights: track?.sourceCredit ? 'review required' : 'creator confirmed at export',
+              sourceCredit: track?.sourceCredit,
               disclosure,
               state: 'manual review',
               check: checks[name],
@@ -203,7 +204,7 @@ export default function Planner({ p, clip, track }: { p: Project; clip: File | n
               <option>Reviewed and not required</option>
             </select>
           </label>
-          <p>You confirmed usage rights. Check credits and disclosures separately for each channel.</p>
+          <p>{track?.sourceCredit ? 'Source permissions need review.' : 'You confirmed usage rights.'} Check credits and disclosures separately for each channel.</p>
         </div>
       )}
       <button disabled={!ready} onClick={pack}>

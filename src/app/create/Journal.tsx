@@ -1,4 +1,5 @@
 'use client';
+import { CheckpointGuide } from './CheckpointGuide';
 import { useState } from 'react';
 import { destinations, type Network, download } from './local';
 import { counters, distributionFloor, performanceFor, recentDays } from './journalPerformance';
@@ -217,6 +218,7 @@ export default function Journal({
                 .join(' · ')}
             </p>
           )}
+          {r.status === 'Published' && <CheckpointGuide key={r.url + r.date} row={r} />}
           {r.confirmed ? (
             <>
               <p>
