@@ -75,14 +75,23 @@ export async function POST(r: Request) {
           [channel, change.rows[0].kind + " · " + a.status + " · " + a.message],
         );
     }
-    const jobs = (
-      await db.query(
-        "select id,kind,payload from studio_jobs where channel=$1 and status='queued' order by created limit 25",
-        [channel],
-      )
-    ).rows;
+    const collect = process.env.CREATOR_TEAM === "reviewed-five" && !snapshot;
+    const result = await db.query(
+      collect
+        ? `select
+             (select coalesce(json_agg(j), '[]'::json) from (
+               select id,kind,payload from studio_jobs where channel=$1 and status='queued' order by created limit 25
+             ) j) as jobs,
+             array(select job::text from creator_film where state='queued' order by requested limit 5) as signals`
+        : "select id,kind,payload from studio_jobs where channel=$1 and status='queued' order by created limit 25",
+      [channel],
+    );
     await db.query("COMMIT");
-    return Response.json({ settings: { ...defaults, ...settings }, jobs });
+    const jobs = collect ? result.rows[0].jobs : result.rows;
+    return Response.json({
+      settings: { ...defaults, ...settings }, jobs,
+      ...(collect ? {filmSignals:result.rows[0].signals} : {})
+    });
   } catch (e) {
     await db.query("ROLLBACK");
     throw e;
