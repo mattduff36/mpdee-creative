@@ -24,3 +24,5 @@
 
 .storyMaker section.firstFilm{position:static;margin-top:20px}
 .storyMaker .firstFilm a[download]{display:block;padding:14px;text-align:center;font-weight:700}
+
+.storyMaker .resumeDraft{padding:14px 18px;background:white;border:1px solid var(--line);border-radius:14px;margin:18px 0}.storyMaker .resumeDraft summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}.storyMaker .resumeDraft summary:after{content:"+";margin-left:auto}.storyMaker .resumeDraft[open] summary:after{content:"-" }

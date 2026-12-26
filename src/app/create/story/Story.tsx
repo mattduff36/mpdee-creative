@@ -3,6 +3,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {download,initial,inspectFile,destinations,type Network} from '../local';
 import {picture} from '../device';
 import FirstFilm from './FirstFilm';
+import {encodeDraft,readDraft} from './draft';
 import Planner from '../Planner';
 import {voiceReview} from '../voiceReview';
 import {paint} from './paint';
@@ -41,7 +42,7 @@ export default function Story(){
     }catch(e){return {errors:[(e as Error).message],warnings:[]}}
   },[rows,sound,summary,photos,background,duration,title]);
   const b=rows[active];
-  const track=useMemo(()=>({srt:subtitles(rows),times:coverIndices(rows).map(i=>(rows[i].start+rows[i].end)/2)}),[rows]);
+  const track=useMemo(()=>({srt:subtitles(rows),sourceCredit:[credit,...rows.filter(r=>r.photo>0).map(r=>r.credit)].filter(Boolean).join('\n')||undefined,times:coverIndices(rows).map(i=>(rows[i].start+rows[i].end)/2)}),[rows,credit]);
   const project=useMemo(()=>{
     const draft=initial();
     const text=[title,rows[0].text,rows[rows.length-1].text,credit].filter(Boolean).join('\n');
@@ -67,6 +68,26 @@ export default function Story(){
     if(!background.seeking)draw();
     return ()=>{background.onseeked=null};
   },[busy,b,film,background,issues]);
+  function saveDraft(){
+    try {
+      download(encodeDraft({version:1,title,theme,requireClip,rows,credit,copies}),'studio-story.json');
+      say('Story draft saved. Keep the original media alongside the draft.');
+    } catch(e){say((e as Error).message)}
+  }
+  async function resume(file:File){
+    if(loading||busy)return;
+    load(true);
+    try {
+      const draft=await readDraft(file);
+      if(!alive.current||!window.confirm('Replace this story and clear its media? Save your current draft first if you need it.'))return;
+      assets.current.forEach(im=>im.close());assets.current=[];images([]);
+      footage(undefined);voice(undefined);save([]);select(0);setRows(draft.rows);
+      name(draft.title);style(draft.theme);script(subtitles(draft.rows));needClip(draft.requireClip);
+      creditLine(draft.credit);changeCopy(draft.copies);choose('YouTube');
+      invalidate();say('Draft opened. Reattach any footage, photos in their original order and WAV, then review before exporting.');
+    } catch(e){say((e as Error).message)}
+    finally{load(false)}
+  }
   function invalidate(){
     keep(null);confirm(false);say('Draft changed. Check the new version before exporting.');
   }
@@ -93,7 +114,7 @@ export default function Story(){
         if([...photos,im].reduce((s,x)=>s+x.width*x.height,0)>18000000){
           im.close();throw Error('Resize your images to stay below 18 megapixels combined.');
         }
-        assets.current=[...photos,im];images(assets.current);edit({photo:assets.current.length,credit:''});
+        assets.current=[...photos,im];images(assets.current);if(!rows.some(r=>r.photo===assets.current.length))edit({photo:assets.current.length,credit:''});else invalidate();
       }else if(kind==='sound'){
         if(file.size>12*1048576||file.size<44||!/\.wav$/i.test(file.name))throw Error('Use a 16-bit PCM WAV up to 12 MiB.');
         const raw=await file.arrayBuffer(),v=new DataView(raw);
@@ -143,6 +164,13 @@ export default function Story(){
     {process.env.NEXT_PUBLIC_LOCAL_FILM_TEST==="1"&&<FirstFilm/>}
     <h1>Tell a longer story</h1>
     <p>Up to 60 seconds, made on this device. Files stay in this tab. Download before closing. No sign-in, fees or automatic posting.</p>
+    <details className="resumeDraft"><summary>Save your work or reopen a story</summary>
+      <p>A private JSON file keeps your applied scenes, timing, style, credits and post text. Save any new script as scenes first. Footage, photos, audio and permissions stay out of the file. Reattach media when you return.</p>
+      <button disabled={busy||loading} onClick={saveDraft}>Save editable draft</button>
+      <label>Open a saved draft<input type="file" accept=".json" disabled={busy||loading} onChange={e=>{
+        const f=e.target.files?.[0];e.target.value='';if(f)void resume(f);
+      }}/></label>
+    </details>
     <div className="filmDesk">
       <section aria-label="Film preview">
         <canvas ref={canvas} width={720} height={1280} aria-label="Portrait story preview"/>

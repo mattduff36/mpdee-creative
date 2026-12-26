@@ -1,4 +1,5 @@
 'use client';
+import { fingerprint, manualLog } from './packRevision';
 import { coverFrame } from './cover';
 import { useEffect, useRef, useState } from 'react';
 import { formats, cues, download, destinations, Network, Project } from './local';
@@ -67,6 +68,8 @@ export default function Planner({ p, clip, track }: { p: Project; clip: File | n
         'captions.srt': strToU8(track?.srt ?? cues(p)),
       };
       if (cover?.image) files['cover.jpg'] = new Uint8Array(await cover.image.arrayBuffer());
+      const revisionId=await fingerprint(files[video]);
+      files['Post checks.csv']=strToU8(manualLog(revisionId,chosen));
       const guidance = [
         ...(track?.sourceCredit ? ['Source and usage rights need review before publication.',track.sourceCredit] : ['You confirmed usage rights in Studio. Keep the source permissions with your private project.']),
         'Check permission to publish each face, voice, photograph and recording on the chosen channels.',
@@ -90,6 +93,7 @@ export default function Planner({ p, clip, track }: { p: Project; clip: File | n
           JSON.stringify(
             {
               destination: name,
+              revisionId,
               title: p.title,
               description: p.notes[name],
               video,
@@ -115,6 +119,9 @@ export default function Planner({ p, clip, track }: { p: Project; clip: File | n
           video === 'video.webm'
             ? 'WebM video. Check destination support. Renaming does not convert it to MP4.'
             : 'MP4 video. Verify playback and sound before publishing.',
+          'Video SHA-256 '+revisionId,
+          'Keep Post checks.csv private. After publishing, add each native post ID and URL. Record cumulative counts at 24, 48 and 72 hours in UTC. Leave missing figures blank. Use zero only if reported.',
+          'Compare the same channel at the same age. Verify public visibility before changing a hook. If distribution is healthy but completion is weak, test one different opening. If completion is strong and clicks are weak, test one clearer closing action.',
           'Manual upload only. Nothing has been posted or scheduled.',
           'One shared video. Review playback, file compatibility, captions and rights before posting.',
           ...chosen.map((n) => n + ' - ' + checks[n]),
