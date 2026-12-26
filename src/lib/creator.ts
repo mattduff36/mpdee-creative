@@ -135,6 +135,38 @@ function publicationKey(r: { url: string; network: string }) {
   return id ? r.network + ':' + id : '';
 }
 const input = z.discriminatedUnion('op', [
+  z
+    .object({
+      op: z.literal('originalFilm'),
+      actor,
+      subject: z.literal('original'),
+      idea: z
+        .string()
+        .trim()
+        .min(12)
+        .max(300)
+        .regex(/^[^\p{Cc}\p{Cf}<>@]+$/u)
+        .refine((s) => !/(?:https?:|www\.|\d[\d ()+-]{7,}\d)/i.test(s)),
+      consent: z.literal(true),
+    })
+    .strict(),
+  z
+    .object({
+      op: z.literal('film'),
+      actor,
+      subject: z.enum(['canal', 'car', 'wind']),
+      consent: z.literal(true),
+    })
+    .strict(),
+  z.object({ op: z.literal('withdrawFilm'), actor }).strict(),
+  z
+    .object({
+      op: z.literal('filmPart'),
+      actor,
+      part: z.number().int().min(0).max(31),
+      digest: z.string().regex(/^[a-f0-9]{64}$/),
+    })
+    .strict(),
   z.object({ op: z.literal('device'), actor, id: z.string().uuid() }).strict(),
   z
     .object({
@@ -260,9 +292,9 @@ export function creatorService(
     sid: string,
     limit: (id: string, max: number, seconds: number) => Promise<boolean>,
   ) => Promise<Response>,
-  policy?: PilotPolicy & { transfers: boolean },
+  policy?: PilotPolicy & { transfers: boolean; films?: boolean },
 ) {
-  const invitation = new AsyncLocalStorage<string | undefined>();
+  const invitation = new AsyncLocalStorage<{ digest?: string; created?: string }>();
   const hash = (s: string) => createHmac('sha256', secret).update(s).digest('hex');
   const auth = betterAuth({
     database: pool,
@@ -303,7 +335,8 @@ export function creatorService(
             if (!z.string().uuid().safeParse(user.id).success) throw Error('Registration expired');
             if (
               policy &&
-              (!policy.enrol || !(await takePilotSeat(pool, policy.limit, invitation.getStore())))
+              (!policy.enrol ||
+                !(await takePilotSeat(pool, policy.limit, invitation.getStore()?.digest)))
             )
               throw Error('Pilot closed');
             const created = await ctx.context.internalAdapter.createUser(
@@ -314,6 +347,8 @@ export function creatorService(
               },
               { method: 'passkey' },
             );
+            const claim = invitation.getStore();
+            if (claim?.digest) claim.created = created.id;
             return { userId: created.id };
           },
         },
@@ -462,7 +497,24 @@ export function creatorService(
               })
             : undefined,
         });
-        const result = await invitation.run(digest, () => auth.handler(passkeyRequest));
+        const claim: { digest?: string; created?: string } = { digest };
+        const result = await invitation.run(claim, () => auth.handler(passkeyRequest));
+        // The passkey transaction must commit before its account is visible to the pool.
+        if (
+          result.ok &&
+          verify &&
+          body.op === 'register' &&
+          policy?.films &&
+          policy.invites &&
+          policy.limit === 5 &&
+          claim.digest &&
+          claim.created
+        ) {
+          await pool.query(
+            'insert into creator_film(owner_id,job) values($1,$2) on conflict(owner_id) do nothing',
+            [claim.created, randomUUID()],
+          );
+        }
         if (!result.ok) return reject(401);
         const res = response(verify ? { ok: true } : { options: await result.json() });
         for (const cookie of result.headers.getSetCookie())
@@ -521,6 +573,43 @@ export function creatorService(
     }
     const who = session.user.id;
     if (body && (!('actor' in body) || body.actor !== who)) return reject(403);
+    if (
+      body &&
+      (body.op === 'film' ||
+        body.op === 'originalFilm' ||
+        body.op === 'withdrawFilm' ||
+        body.op === 'filmPart')
+    ) {
+      if (!policy?.films) return reject(503);
+      if (body.op === 'film' || body.op === 'originalFilm') {
+        if (!policy.invites || policy.limit !== 5 || !policy.enrol) return reject(503);
+        const result = await pool.query(
+          "update creator_film set state='queued',subject=$2,idea=$3,requested=now() where owner_id=$1 and state='eligible' returning job",
+          [who, body.subject, body.subject === 'original' ? body.idea : null],
+        );
+        if (!result.rowCount) return reject(409);
+      } else if (body.op === 'withdrawFilm') {
+        const result = await pool.query(
+          "update creator_film set state='withdrawn',subject=null,idea=null,credits=null,movie=null,digest=null,requested=null where owner_id=$1 and state not in ('eligible','withdrawn')",
+          [who],
+        );
+        if (!result.rowCount) return reject(409);
+      } else {
+        const result = await pool.query(
+          `update creator_film set reads=reads+1 where owner_id=$1 and state='ready' and digest=$2 and reads<96 and octet_length(movie)>$3::int
+           returning substring(movie from ($3::int + 1) for 1048576) as part`,
+          [who, body.digest, body.part * 1048576],
+        );
+        if (!result.rowCount) return reject(404);
+        return new Response(new Uint8Array(result.rows[0].part), {
+          headers: {
+            'Content-Type': 'application/octet-stream',
+            'Cache-Control': 'private, no-store',
+            'X-Content-Type-Options': 'nosniff',
+          },
+        });
+      }
+    }
     if (body?.op === 'device') {
       const match = await pool.query('select id from creator_project where owner_id=$1 and id=$2', [
         who,
@@ -628,6 +717,16 @@ export function creatorService(
       actor: who,
       email: session.user.emailVerified ? session.user.email : session.user.name,
       projects: saved.rows,
+      ...(policy?.films
+        ? {
+            film: (
+              await pool.query(
+                'select state,subject,idea,requested,credits,digest,octet_length(movie) as bytes,reads from creator_film where owner_id=$1',
+                [who],
+              )
+            ).rows[0],
+          }
+        : {}),
       ...(body?.op === 'export'
         ? {
             plans: (

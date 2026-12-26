@@ -79,6 +79,7 @@ export async function creator(r: Request) {
         distribution(pool, secret),
         {
           ...pilotPolicy(process.env.CREATOR_PILOT, process.env.CREATOR_INVITE_HASHES),
+          films: process.env.CREATOR_TEAM === 'reviewed-five',
           transfers: process.env.CREATOR_TRANSFERS === 'draft-only',
         },
       );

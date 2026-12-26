@@ -1,4 +1,5 @@
 'use client';
+import TeamFilm, { type FilmStatus } from './TeamFilm';
 import Calendar from './Calendar';
 import Journal, { type Entry } from './Journal';
 import Destinations from './Destinations';
@@ -11,7 +12,7 @@ type Draft = {
   data: Omit<Project, 'history' | 'id'>;
   updated: string;
 };
-type Account = { actor: string; email: string; projects: Draft[] };
+type Account = { film?: FilmStatus; actor: string; email: string; projects: Draft[] };
 export default function Cloud({
   draft,
   blocked,
@@ -96,7 +97,7 @@ export default function Cloud({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
-  async function act(op: string, row?: Draft, journal?: Entry[]) {
+  async function act(op: string, row?: Draft, journal?: Entry[], subject?: string, idea?: string) {
     if (blocked || running.current) return;
     running.current = true;
     wait(true);
@@ -106,6 +107,8 @@ export default function Cloud({
       if (op === 'register' && invited) body.invitation = invite.trim();
       if (op === 'code' || op === 'verify')
         body = { op, email, ...(op === 'verify' ? { otp } : {}) };
+      if (op === 'film')
+        body = { ...body, op: idea ? 'originalFilm' : 'film', subject, idea, consent: true };
       if (op === 'journal') body.journal = journal;
       if (op === 'save') {
         const data: Partial<Project> = { ...draft };
@@ -151,6 +154,15 @@ export default function Cloud({
         });
       }
       if (!r.ok) {
+        if (op === 'film' || op === 'withdrawFilm') {
+          if (r.status === 401 || r.status === 403) close();
+          say(
+            r.status === 400
+              ? 'Check the length of your idea. Leave out contact details, links and special characters.'
+              : 'Request could not be confirmed. Sign in and refresh film status before trying again.',
+          );
+          return;
+        }
         if (invited && op === 'register' && [401, 403, 503].includes(r.status)) {
           setInvite('');
           say(
@@ -409,6 +421,14 @@ export default function Cloud({
         )}
         {state && (
           <>
+            {state.film && (
+              <TeamFilm
+                key={state.actor + state.film.state}
+                actor={state.actor}
+                film={state.film}
+                act={(op, choice, idea) => void act(op, undefined, undefined, choice, idea)}
+              />
+            )}
             <p>
               {state.projects.length} of 5 online projects. Sign out on shared devices. Sessions
               last up to one day.

@@ -56,6 +56,22 @@ export default function Privacy() {
         metadata. Keep them private. They do not contain the journal, account credentials or Buffer
         authorisation. Clearing browser data does not delete downloads.
       </p>
+      <h2>Invited AI film trial</h2>
+      <p>
+        With your consent we store your selected example or original idea, request time, status and
+        completed film against your account. An MPDEE operator starts production and checks results.
+        For original ideas the operator first verifies a fact card. OpenAI processes the reviewed
+        brief, script, narration and review material. Pixabay supplies illustrative footage using
+        topic searches. We do not send your passkey, account details, own footage or editor text to
+        these services. Their processing may take place outside the UK.
+      </p>
+      <p>
+        The film stays private until you share it. Download it separately from your account export.
+        Remove the request in Creator account or delete the account to remove the online copy. The
+        trial allowance cannot be reused. Processing already underway may finish. Private production
+        copies require separate operator cleanup after review. Backups and provider logs may persist
+        under their retention policies.
+      </p>
       <h2>Online projects</h2>
       <p>
         With a creator account we store your account identifier, passkey public credentials, sign-in

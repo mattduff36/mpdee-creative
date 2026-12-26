@@ -1,0 +1,264 @@
+'use client';
+import { useEffect, useState, useRef } from 'react';
+
+const briefs = {
+  canal: 'Hidden Britain · Why did horses walk beside canal boats?',
+  car: 'Buying a car · What if the mileage drops from 52,000 to 41,000?',
+  wind: 'Wind power · How do spinning blades make electricity?',
+};
+export type FilmStatus = {
+  state: 'eligible' | 'queued' | 'working' | 'ready' | 'held' | 'withdrawn';
+  subject: keyof typeof briefs | 'original' | null;
+  idea: string | null;
+  credits: string | null;
+  digest: string | null;
+  bytes: number | null;
+  reads: number;
+};
+export default function TeamFilm({
+  film,
+  actor,
+  act,
+}: {
+  film: FilmStatus;
+  actor: string;
+  act: (op: string, subject?: string, idea?: string) => void;
+}) {
+  const [original, custom] = useState(false),
+    [idea, write] = useState('');
+  const [subject, choose] = useState('canal'),
+    [ok, approve] = useState(false),
+    [progress, note] = useState(''),
+    [busy, wait] = useState(false);
+  const [preview, show] = useState('');
+  const active = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => {
+      if (preview) URL.revokeObjectURL(preview);
+    },
+    [preview],
+  );
+  useEffect(() => () => active.current?.abort(), []);
+  async function load() {
+    if (!film.bytes || !film.digest || busy || film.state !== 'ready') return;
+    const controller = new AbortController();
+    active.current = controller;
+    wait(true);
+    try {
+      const data = new Uint8Array(film.bytes);
+      for (let offset = 0; offset < data.length; offset += 1048576) {
+        note('Opening your film · ' + Math.floor((100 * offset) / data.length) + '%');
+        const res = await fetch('/api/creator', {
+          method: 'POST',
+          redirect: 'error',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'application/json' },
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(25000)]),
+          body: JSON.stringify({
+            op: 'filmPart',
+            part: offset / 1048576,
+            digest: film.digest,
+            actor,
+          }),
+        });
+        if (!res.ok) throw Error();
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        if (bytes.length !== Math.min(1048576, data.length - offset)) throw Error();
+        data.set(bytes, offset);
+      }
+      const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)), (v) =>
+        v.toString(16).padStart(2, '0'),
+      ).join('');
+      if (hash !== film.digest || controller.signal.aborted) throw Error();
+      show(URL.createObjectURL(new Blob([data], { type: 'video/mp4' })));
+      note('Verified. Save a copy before signing out.');
+    } catch {
+      note(
+        'Could not open the whole film. Check your session and remaining downloads before trying again.',
+      );
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <section
+      aria-label="AI production team"
+      style={{
+        overflowWrap: 'anywhere',
+        border: '1px solid #a1afcb',
+        borderRadius: 16,
+        padding: 16,
+        marginBlock: 16,
+      }}
+    >
+      <h3>AI production team</h3>
+      {film.subject && <p>{film.subject === 'original' ? film.idea : briefs[film.subject]}</p>}
+      {film.state === 'eligible' && (
+        <>
+          <p>
+            The team writes the script, selects real footage and adds a British AI voice and
+            captions. Your editor text and files stay out of this request.
+          </p>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              aria-pressed={!original}
+              onClick={() => {
+                custom(false);
+                approve(false);
+              }}
+            >
+              Try an example
+            </button>
+            <button
+              aria-pressed={original}
+              onClick={() => {
+                custom(true);
+                approve(false);
+              }}
+            >
+              Create your own video
+            </button>
+          </div>
+          {original ? (
+            <>
+              <label>
+                Your idea
+                <textarea
+                  style={{ width: '100%', minHeight: 96 }}
+                  value={idea}
+                  maxLength={300}
+                  placeholder="What should your viewer learn and why?"
+                  onChange={(e) => {
+                    write(e.target.value);
+                    approve(false);
+                  }}
+                />
+              </label>
+              <p>
+                {idea.trim().length} / 300 characters. Use at least 12. Pick a factual topic that
+                real footage can show. Coffee demonstrations are on hold. Leave out personal or
+                confidential details and links. We check the facts and sources before production. If
+                the idea cannot be verified or filmed, we hold it.
+              </p>
+            </>
+          ) : (
+            <>
+              <label>
+                Choose your film
+                <select
+                  value={subject}
+                  onChange={(e) => {
+                    choose(e.target.value);
+                    approve(false);
+                  }}
+                  style={{ maxWidth: '100%' }}
+                >
+                  {Object.entries(briefs).map(([id, title]) => (
+                    <option key={id} value={id}>
+                      {title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p>{briefs[subject as keyof typeof briefs]}</p>
+            </>
+          )}
+          <p>
+            One request per invited account. Processing starts when an operator picks it up. Quality
+            checks may hold a film. Nothing is posted.
+          </p>
+          <label>
+            <input type="checkbox" checked={ok} onChange={(e) => approve(e.target.checked)} /> I
+            agree to MPDEE processing this {original ? 'idea' : 'sample'} with OpenAI and Pixabay
+            and reviewing the result privately.{' '}
+            <a href="/create/privacy" target="_blank" rel="noreferrer">
+              How this works
+            </a>
+          </label>
+          <button
+            className="primary"
+            disabled={!ok || (original && idea.trim().length < 12)}
+            onClick={() =>
+              act('film', original ? 'original' : subject, original ? idea.trim() : undefined)
+            }
+          >
+            Request my AI film
+          </button>
+        </>
+      )}
+      {film.state === 'queued' && (
+        <p>
+          Request received. Waiting for{' '}
+          {film.subject === 'original' ? 'a fact review' : 'the next production session'}. You can
+          close this page and return later.
+        </p>
+      )}
+      {film.state === 'working' && (
+        <p>Production or review is underway. Your film will appear here if it passes.</p>
+      )}
+      {film.state === 'held' && (
+        <p>
+          Production is on hold. The team could not confirm a finished film. No need to submit
+          again.
+        </p>
+      )}
+      {film.state === 'withdrawn' && <p>Request removed. Your pilot place has been used.</p>}
+      {film.state === 'ready' && (
+        <>
+          <p>
+            Private review copy · AI narration and illustrative stock footage. Check the facts and
+            rights before sharing. This film is separate from your editable projects.
+          </p>
+          <p style={{ overflowWrap: 'anywhere' }}>Sources and credits · {film.credits}</p>
+          {preview ? (
+            <>
+              <video
+                controls
+                playsInline
+                src={preview}
+                aria-label="Your captioned AI film"
+                style={{ width: '100%', maxHeight: '60vh' }}
+              />
+              <a href={preview} download="studio-film.mp4">
+                Download MP4
+              </a>
+            </>
+          ) : (
+            <button
+              disabled={busy || film.reads + Math.ceil((film.bytes || 0) / 1048576) > 96}
+              onClick={load}
+            >
+              Open private film
+            </button>
+          )}
+          <p role="status">{progress}</p>
+          <p>
+            Up to{' '}
+            {Math.floor((96 - film.reads) / Math.max(1, Math.ceil((film.bytes || 0) / 1048576)))}{' '}
+            more full loads at last refresh. Interrupted loads count towards this limit.
+          </p>
+        </>
+      )}
+      {film.state !== 'withdrawn' && (
+        <button disabled={busy} onClick={() => act('read')}>
+          Refresh film status
+        </button>
+      )}
+      {film.state !== 'eligible' && film.state !== 'withdrawn' && (
+        <button
+          disabled={busy}
+          onClick={() => {
+            if (
+              confirm(
+                'Remove this request and any online film? Work already started may finish privately. This does not restore your place.',
+              )
+            )
+              act('withdrawFilm');
+          }}
+        >
+          Remove request and film
+        </button>
+      )}
+    </section>
+  );
+}
