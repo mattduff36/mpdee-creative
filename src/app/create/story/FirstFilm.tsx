@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
+import {reviewSheet} from './reviewSheet';
 import Planner from '../Planner';
 import {initial,destinations,type Network,download} from '../local';
 import {useMemo} from 'react';
@@ -34,6 +35,7 @@ export default function FirstFilm(){
  const [local,enable]=useState(false),[brief,set]=useState(''),[ok,consent]=useState(false);
  const [running,setRunning]=useState(false);
  const [status,say]=useState(''),[source,credit]=useState(''),[url,show]=useState(''),[srt,captions]=useState('');
+ const player=useRef<HTMLVideoElement>(null);
  const canvas=useRef<HTMLCanvasElement>(null),controller=useRef<AbortController|null>(null);
  useEffect(()=>{enable(location.origin==='http://127.0.0.1:39792');return ()=>controller.current?.abort()},[]);
  useEffect(()=>{
@@ -100,7 +102,7 @@ export default function FirstFilm(){
  <p role="status">{status}</p>
  {running&&<button onClick={()=>controller.current?.abort()}>Stop waiting</button>}
  <canvas style={{display:running&&provider!=='pixabay'?"block":"none",maxWidth:"100%"}} ref={canvas} width={720} height={1280} aria-label="Rendering canvas"/>
- {url&&<><video style={{maxWidth:'100%',maxHeight:'70vh'}} src={url} controls playsInline/><a href={url} download={cut?.file.name}>Save first cut</a>
- <p style={{overflowWrap:'anywhere'}}>{source}</p><details><summary>Timed captions</summary><pre style={{whiteSpace:'pre-wrap'}}>{srt}</pre></details>{cut&&<Handoff cut={cut}/>}</>}
+ {url&&<><video ref={player} style={{maxWidth:'100%',maxHeight:'70vh'}} src={url} controls playsInline/><a href={url} download={cut?.file.name}>Save first cut</a>
+ <details><summary>Review each scene</summary><p>Jump to a line to check the voice and picture. Use the video controls to play from there.</p><ol>{cut?.rows.map((r,i)=><li key={i}><button type='button' onClick={()=>{const v=player.current;if(!v)return;v.pause();v.currentTime=r.start;v.focus()}}>{r.start.toFixed(1)} s · {r.heading}</button><p>{r.text}</p></li>)}</ol>{cut&&<button type='button' onClick={()=>download(new Blob([reviewSheet(cut.rows,source)],{type:'text/plain;charset=utf-8'}),'review-sheet.txt')}>Save review sheet</button>}</details><p style={{overflowWrap:'anywhere'}}>{source}</p><details><summary>Timed captions</summary><pre style={{whiteSpace:'pre-wrap'}}>{srt}</pre></details>{cut&&<Handoff cut={cut}/>}</>}
  </section>
 }
