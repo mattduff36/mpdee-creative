@@ -721,8 +721,9 @@ export default function Editor({
           )}
         </>
       )}
-      {guided && (
-        <GuidedCreator key={online || "guest"}
+      {(guided || (online && !vault && p.id.startsWith('cloud:'))) && (
+        <GuidedCreator key={guided?"guest":JSON.stringify([online,p.id])}
+          workspace={!guided && online && p.id.startsWith('cloud:') ? {actor:online,id:p.id.slice(6)} : undefined}
           disabled={busy || loading || deviceBusy}
           apply={(draft) => {
             setGuidedUndo((previous) => previous ?? ({

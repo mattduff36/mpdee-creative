@@ -253,7 +253,7 @@ export default function Cloud({
         close();
         say(
           !clean
-            ? 'Account deleted. Clear browser site data to remove leftover encrypted media.'
+            ? 'Account deleted. Clear browser site data to remove leftover encrypted media and preferences.'
             : op === 'delete'
               ? 'Account and cloud drafts deleted.'
               : 'Signed out.',

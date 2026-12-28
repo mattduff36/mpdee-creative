@@ -304,6 +304,7 @@ export async function access(actor: string, id: string) {
   );
   const label = await slot(actor, id);
   return {
+    preferences: preferenceStore(secret,label),
     async save(blob: Blob, replace: boolean) {
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const cipher = await crypto.subtle.encrypt(
@@ -319,7 +320,7 @@ export async function access(actor: string, id: string) {
             done('exists');
             return;
           }
-          if (!found && list.result.length >= 5) {
+          if (!found && list.result.filter(k=>!String(k).endsWith(prefsSuffix)).length >= 5) {
             done('full');
             return;
           }
@@ -353,5 +354,72 @@ export async function access(actor: string, id: string) {
       );
       return unpack(new Blob([raw]));
     },
+  };
+}
+
+// The authenticated project device key stays inside access(). These records
+// have separate authenticated labels and never consume a media slot.
+const prefsSuffix = ':preferences:v1';
+const prefSchema = z.array(z.tuple([
+  z.string().max(512).refine(raw=>{
+    try{
+      const names=JSON.parse(raw);
+      return Array.isArray(names) && names.length===2 && names.every(x=>typeof x==='string' && x===x.trim() && x.length<=40) &&
+        names[0].length>0 && JSON.stringify(names)===raw;
+    }catch{return false}
+  }),
+  z.object({
+    mode:z.enum(['Work with me','You decide','Let me direct']),
+    notes:z.array(z.string().max(64)).length(6),
+  }).strict(),
+])).min(1).max(20).refine(rows=>new Set(rows.map(([k])=>k)).size===rows.length);
+type SealedPrefs={iv:Uint8Array<ArrayBuffer>;cipher:ArrayBuffer};
+function preferenceStore(secret:CryptoKey,project:string){
+  const label=project+prefsSuffix;
+  const aad=enc.encode(label);
+  const version=(iv:Uint8Array)=>Array.from(iv).join('-');
+  function commit(next:SealedPrefs|null,expected:string,abort:AbortSignal){
+    abort.throwIfAborted();
+    return dbRun<string>(true,(s,done)=>{
+      const cancel=()=>{try{s.transaction.abort()}catch{/* Already committed. */}};
+      if(abort.aborted) return cancel();
+      abort.addEventListener('abort',cancel,{once:true});
+      const get=s.get(label);
+      get.onsuccess=()=>{
+        const current=get.result as SealedPrefs|undefined;
+        if(current && (!(current.iv instanceof Uint8Array)||current.iv.length!==12))return cancel();
+        if((current?version(current.iv):'')!==expected)return done('changed');
+        if(!next){s.delete(label);done('');return}
+        const keys=s.getAllKeys();
+        keys.onsuccess=()=>{
+          if(!current && keys.result.filter(k=>String(k).endsWith(prefsSuffix)).length>=20)return done('full');
+          s.put(next,label);
+          done(version(next.iv));
+        };
+      };
+    });
+  }
+  return {
+    async restore(){
+      const value=await dbRun<SealedPrefs|undefined>(false,(s,done)=>{
+        const get=s.get(label);
+        get.onsuccess=()=>done(get.result);
+      });
+      if(!value)return null;
+      const {iv,cipher}=value;
+      if(!(iv instanceof Uint8Array)||iv.length!==12||!(cipher instanceof ArrayBuffer)||cipher.byteLength>65552)throw bad();
+      try{
+      const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:aad},secret,cipher);
+      return {revision:version(iv),rows:prefSchema.parse(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)))};
+      }catch{return {damaged:true as const,revision:version(iv)}}
+    },
+    async persist(rows:unknown,expected:string,abort:AbortSignal){
+      const bytes=enc.encode(JSON.stringify(prefSchema.parse(rows)));
+      if(bytes.byteLength>65536)throw bad();
+      const iv=crypto.getRandomValues(new Uint8Array(12));
+      const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad},secret,bytes);
+      return commit({iv,cipher},expected,abort);
+    },
+    remove:(expected:string,abort:AbortSignal)=>commit(null,expected,abort),
   };
 }

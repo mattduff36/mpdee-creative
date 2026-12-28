@@ -5,7 +5,8 @@ import { useEffect, useState } from 'react';
 import { guidedProject, makeGuidance, type CreatorBrief } from './guidedBrief';
 import type { Project } from './local';
 
-export default function GuidedCreator({ apply, disabled }: {
+export default function GuidedCreator({ apply, disabled, workspace }: {
+  workspace?:{actor:string;id:string};
   apply: (draft: Partial<Project>) => void;
   disabled: boolean;
 }) {
@@ -41,8 +42,8 @@ export default function GuidedCreator({ apply, disabled }: {
     setBrief((old) => ({ ...old, ...changes }));
   }
   return (
-    <details className="guidedCreator" open>
-      <summary><span>Start with an idea</span><small>Get a simple plan · no sign-in</small></summary>
+    <details className="guidedCreator" open={!workspace}>
+      <summary><span>Start with an idea</span><small>{workspace?'New plan for this project':'Get a simple plan · no sign-in'}</small></summary>
       <fieldset disabled={disabled}>
         {lost && !brief.topic && <p role="status">Your idea could not be restored. Type it below to continue.</p>}
         <p>Enter a topic for a 12-second silent video. Choose a template, edit the words and export on this device.</p>
@@ -91,7 +92,7 @@ export default function GuidedCreator({ apply, disabled }: {
         </label>
         {followUp(brief)&&<small>Type one true detail or leave this blank for a neutral introduction. No invented offers.</small>}
         <Modes mode={mode} setMode={setMode}/>
-        <SeriesDefaults mode={mode} change={setMode} closing={setEnding}/>
+        <SeriesDefaults workspace={workspace} mode={mode} change={setMode} closing={setEnding}/>
         <button type="button" className="primary" disabled={!guidance} onClick={() => setShow(true)}>
           Show my starting plan
         </button>

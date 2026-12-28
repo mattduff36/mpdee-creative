@@ -46,8 +46,8 @@ export default function Library({
         if (
           !confirm(
             op === 'all'
-              ? 'Remove every saved device copy for your account in this browser?'
-              : 'Remove this project copy from this browser?',
+              ? 'Remove every saved device copy, including project preferences, for your account in this browser?'
+              : 'Remove this project copy and its preferences from this browser?',
           )
         ) {
           say('Kept device copies.');
