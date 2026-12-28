@@ -1,3 +1,4 @@
+import { cuts } from './direction';
 import { topics } from './topics';
 import { formats, initial, type Project } from './local';
 
@@ -25,13 +26,13 @@ export function Starter({
   advance: (upload: boolean) => void;
 }) {
   const topic = topics.find((item) => item.style === p.style);
-  const step = p.end / 3;
+  const times = cuts(p).map(t => Math.round(t * 100) / 100);
   return (
     <fieldset className="controls firstCopy" disabled={busy}>
       <legend>1 · Shape your story</legend>
       <p>
         {topic?.hint ??
-          'Teach one thing in 12 seconds. Try this filming tip or swap in a problem you know how to solve.'}
+          (p.style === 'Explainer' ? 'Check the opening, show one concrete detail and give the viewer a useful ending.' : 'Teach one thing in 12 seconds. Try this filming tip or swap in a problem you know how to solve.')}
       </p>
       <label>
         Topic
@@ -45,7 +46,7 @@ export function Starter({
         (name, i) => (
           <label key={name}>
             <span>
-              {i * step}–{i * step + step}s
+              {times[i]}–{times[i+1]}s
             </span>
             {name}
             <input

@@ -1,4 +1,5 @@
 'use client';
+import {nextCheck,blank,type Effort} from './nextCheck';
 import { useEffect, useRef, useState } from 'react';
 import { draw, download, destinations, type Network } from './local';
 import { frames } from './frames';
@@ -122,6 +123,8 @@ export function HookStudy({ rows }: { rows: Reading[] }) {
     [goal, metric] = useState<Goal>('Views');
   const [matched, match] = useState(false),
     [labels, label] = useState<Record<string, string>>({});
+  const [effort,log]=useState<Record<string,Effort>>({});
+  const [origin,link]=useState('');
   const [topic, topicEdit] = useState(''),
     [detail, middle] = useState(''),
     [closing, end] = useState('');
@@ -160,7 +163,7 @@ export function HookStudy({ rows }: { rows: Reading[] }) {
   useEffect(() => () => image?.bitmap.close(), [image]);
   useEffect(() => () => active.current?.abort(), []);
   useEffect(() => {
-    label({});
+    label({});log({});link('');
     match(false);
   }, [rows]);
   function reset() {
@@ -170,7 +173,8 @@ export function HookStudy({ rows }: { rows: Reading[] }) {
     select(-1);
     write({ X: '', LinkedIn: '' });
   }
-  function start(t: string, opening = '') {
+  function start(t: string, opening = '',originId='') {
+    link(originId);
     reset();
     topicEdit(t);
     middle('');
@@ -374,10 +378,23 @@ export function HookStudy({ rows }: { rows: Reading[] }) {
                         onChange={(e) => label({ ...labels, [row.revision]: e.target.value })}
                       />
                     </label>
+                    <details>
+                      <summary>Time, revisions and direct costs for this version</summary>
+                      <p>Optional manual notes in this tab. Use the same total across all posts for this version. Leave unknowns blank. Exclude unconfirmed bills.</p>
+                      {(['minutes','edits','cost'] as const).map(k=><label key={k}>
+                        {{minutes:'Minutes including revisions',edits:'Revision count',cost:'Confirmed direct cost (£)'}[k]}
+                        <input inputMode={k==='cost'?'decimal':'numeric'} maxLength={k==='cost'?8:4}
+                          value={effort[row.revision]?.[k]??''} onChange={e=>{
+                            const v=e.target.value;
+                            log(old=>({...old,[row.revision]:{...(old[row.revision]??blank),[k]:v}}));
+                          }}/>
+                      </label>)}
+                      <p>{nextCheck(effort[row.revision]??blank,value,goal,hours,lift)}</p>
+                    </details>
                     <button
                       type="button"
                       disabled={!labels[row.revision]?.trim()}
-                      onClick={() => start(labels[row.revision])}
+                      onClick={() => start(labels[row.revision], '', row.revision + ':' + row.id)}
                     >
                       Use topic in brief
                     </button>
@@ -400,7 +417,7 @@ export function HookStudy({ rows }: { rows: Reading[] }) {
             placeholder="e.g. Winter gardens"
             onChange={(e) => {
               reset();
-              topicEdit(e.target.value);
+              link(''); topicEdit(e.target.value);
             }}
           />
         </label>
@@ -423,7 +440,9 @@ export function HookStudy({ rows }: { rows: Reading[] }) {
               Open with a question or visible clue. {guidance.shot} Show your evidence next and
               finish with a reason to respond. Each scene lasts four seconds.
             </p>
-            <label>
+            {ranked.filter(({row})=>origin===row.revision+':'+row.id).map(({row,value,lift})=>
+            <p role="status" key={row.id}>Brief based on {row.channel} version {row.revision.slice(0,10)}. {nextCheck(effort[row.revision]??blank,value,goal,hours,lift)}</p>)}
+          <label>
               Shared middle · one checked detail
               <input
                 maxLength={54}
@@ -696,7 +715,7 @@ export function HookStudy({ rows }: { rows: Reading[] }) {
             start('');
             remember([]);
             match(false);
-            label({});
+            label({});log({});link('');
           }}
         >
           Clear experiment

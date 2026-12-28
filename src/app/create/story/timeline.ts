@@ -1,4 +1,4 @@
-export type Beat={start:number;end:number;text:string;heading:string;photo:number;credit:string;line?:number[]};
+export type Beat={start:number;end:number;text:string;heading:string;photo:number;credit:string;line?:number[];accent?:boolean};
 export const themes=['Field notes','Road test','At the table'] as const;
 export type Theme=typeof themes[number];
 export const safeText=(s:string)=>s.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ').replace(/\s+/g,' ').trim();
@@ -11,6 +11,7 @@ export function validate(rows:Beat[]){
   rows.forEach((r,i)=>{
     if(!Number.isFinite(r.start)||!Number.isFinite(r.end)||r.start<(rows[i-1]?.end??0)||
       r.end-r.start<.29999||r.end>60) throw Error('Check timing on line '+(i+1)+'. Use at least 0.3 seconds without overlap, within one minute.');
+    if(r.accent!==undefined&&typeof r.accent!=="boolean")throw Error("Invalid scene emphasis.");
     if(r.line&&(r.line.length!==4||r.line.some(x=>!Number.isFinite(x)||x<0||x>100)))throw Error('Use guide positions from 0 to 100.');
     if(!safeText(r.text)||r.text.length>110||r.heading.length>44||r.credit.length>60||
       !Number.isInteger(r.photo)||r.photo<0||r.photo>6)throw Error('Check the text and picture on line '+(i+1)+'. Use 1–110 characters.');

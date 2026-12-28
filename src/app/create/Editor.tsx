@@ -1,4 +1,5 @@
 'use client';
+import {seed,handoffKey} from './story/seed';
 import Examples from './Examples';
 import { topics } from './topics';
 import { sample, Starter } from './Starter';
@@ -45,6 +46,11 @@ export default function Editor({
   const [guided, guide] = useState(starter);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
+    if (!starter && location.hash === '#sourceHeading') {
+      const source=document.getElementById('sourceHeading');
+      source?.focus();
+      source?.scrollIntoView?.({block:'start'});
+    }
     if (starter && !location.hash) window.scrollTo({ top: 0, behavior: 'instant' });
   }, [starter]);
   function advance(upload: boolean) {
@@ -543,7 +549,8 @@ export default function Editor({
       seek(0);
     }
   }
-  const incomplete = guided && [p.title, ...p.words].some((w) => !w.trim());
+  const needsScenes = [p.title, ...p.words].some((w) => !w.trim());
+  const incomplete = guided && needsScenes;
   if (building)
     return (
       <Business
@@ -749,6 +756,23 @@ export default function Editor({
           }}>Undo starting plan</button>
         </div>
       )}
+      {guided && <details className="guidedCreator">
+        <summary>Develop these scenes into a longer film</summary>
+        <p>Use a short title (44 characters or fewer). Take your current three lines and destination into a new portrait story. Add a specific example or another step, then choose a length. Bring your own footage and optional WAV recording.</p>
+        <label>First destination<select value={p.network} onChange={e=>patch({network:e.target.value as Project['network']})}>
+          {Object.keys(p.notes).map(n=><option key={n}>{n}</option>)}
+        </select></label>
+        <p>This replaces this tab’s unsaved draft. Only text and destination transfer. Save any other edits before continuing.</p>
+        <button disabled={busy||loading||incomplete||p.title.length>44} onClick={()=>{
+          const text=JSON.stringify({title:p.title,network:p.network,words:p.words,at:Date.now()});
+          try{
+            seed(text,Date.now());
+            if(!confirm('Continue to a new story using the current three lines? Other edits will be left behind.'))return;
+            sessionStorage.setItem(handoffKey,text);
+            location.assign('/create/story#continue-story');
+          }catch{say('Could not transfer the draft. Copy your three lines into the story editor instead.')}
+        }}>Continue in story editor</button>
+      </details>}
       {guided && (
         <Examples
           preview={incomplete ? undefined : () => play(false)}
@@ -760,6 +784,18 @@ export default function Editor({
           }}
         />
       )}
+      <section className="cutRoom" aria-label="Editing workspace">
+        <div className="cutHeading"><div><small>MPDEE STUDIO　/　{p.ratio}</small>
+          <h2>{p.title || 'Untitled video'}</h2></div>
+          <span>{p.source ? 'Your footage' : branded(p) ? 'Brand draft' : 'Graphic draft'} · {Math.round((p.end-p.start)*10)/10}s</span>
+        </div>
+        <ol className="productionSteps" aria-label="Local editing stages">
+          <li aria-current={needsScenes ? 'step' : undefined}>01　Scenes</li>
+          <li aria-current={!needsScenes && !rights ? 'step' : undefined}>02　Check rights</li>
+          <li aria-current={!needsScenes && rights ? 'step' : undefined}>03　{busy ? 'In progress' : done ? 'Export ready' : 'Export'}</li>
+        </ol>
+        <p>{p.source ? 'Check the captions against your footage before exporting.' : 'This preview uses graphics or stills. For a live-action film, add your own cleared footage in the full editor.'}</p>
+      </section>
       <div className="bench">
         {guided && (
           <Starter
@@ -945,7 +981,9 @@ export default function Editor({
               I have the rights to use and export this content, including any audio.
             </label>
             <label>
-              Choose video · MP4, WebM or MOV
+              Choose video · MP4, WebM or MOV up to 50 MiB
+              <small style={{display:'block'}}>Video stays on this device. Keep your original. Editable backups include all media and settings and must fit within 16 MiB.</small>
+              {clip && clip.size >= 16 * 1048576 && <strong role="status">Too large for backup. Editing and export remain available.</strong>}
               <input
                 type="file"
                 ref={file}

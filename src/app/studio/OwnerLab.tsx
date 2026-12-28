@@ -6,7 +6,7 @@ import {
   networks,
   evidence,
   money,
-  direction,
+  direction, ages, metrics, exact, changeNote, restoreNotes,
 } from "./ownerStudy";
 import type { Snapshot } from "./Studio";
 function save(name: string, data: unknown) {
@@ -32,7 +32,7 @@ export default function OwnerLab({
   const [n, set] = useState(blank),
     [msg, say] = useState("");
   const edit = (k: keyof Notes, v: string) =>
-    set((old) => ({ ...old, [k]: v }));
+    set((old) => changeNote(old, k, v));
   const field = (k: keyof Notes, label: string, opts?: readonly string[]) => (
     <label>
       {label}
@@ -89,15 +89,7 @@ export default function OwnerLab({
               if (f.size > 65536) throw Error();
               const x = JSON.parse(await f.text());
               const data = evidence(x.book ?? x);
-              const notes = x.book ? x.notes : undefined;
-              if (
-                notes &&
-                Object.keys(blank).some(
-                  (k) => typeof notes[k] !== "string" || notes[k].length > 500,
-                )
-              )
-                throw Error();
-              if (x.book && !notes) throw Error();
+              const notes = x.book ? restoreNotes(x.notes) : undefined;
               setBook(data);
               if (notes) set(notes);
               say("Loaded privately on this device.");
@@ -212,21 +204,45 @@ export default function OwnerLab({
       <details>
         <summary>Compare the first three seconds</summary>
         <p>
-          Same vertical master, audience, metric and age. Change only the
-          opening. Use comparable starts and viewers still watching at three
-          seconds. Leave missing counts blank.
+          Change only the opening. Match audience, format and platform. Use the same
+          time window from each publication. Make 72 hours the main check.
         </p>
-        {field("network", "Platform", networks)}
-        {field("age", "Hours since posting", ["24", "48", "72"])}
-        <div>
-          {(["A", "B"] as const).map((v) => (
-            <section key={v}>
-              {field(v === "A" ? "a" : "b", v + " native ID")}
-              {field(("starts" + v) as keyof Notes, v + " starts")}
-              {field(("held" + v) as keyof Notes, v + " held")}
-            </section>
-          ))}
-        </div>
+        <p>
+          Manual entries only. Choose exact counts only when the report gives both
+          first starts and how many of those starts reached three seconds, once per
+          start. Never multiply views by a percentage. Changing the source, ID or
+          window clears that opening’s counts. Save each checkpoint first.
+        </p>
+        <p>
+          YouTube retention can take 1–2 days. Stayed to watch has no exact
+          three-second threshold in its definition. Replays can push retention
+          over 100%. If only a proxy is available, leave counts blank.
+        </p>
+        {n.legacy && (
+          <details>
+            <summary>Earlier figures · excluded from comparison</summary>
+            <p>Original ID, starts and holds. Report definitions were not recorded.</p>
+            <code>{n.legacy}</code>
+          </details>
+        )}
+        {(["A", "B"] as const).map((v) => (
+          <section key={v} aria-label={"Opening " + v}>
+            <h4>Opening {v}</h4>
+            {field(v === "A" ? "network" : "networkB", v + " platform", networks)}
+            {field(v === "A" ? "a" : "b", v + " native ID")}
+            {field(v === "A" ? "age" : "ageB", v + " hours covered since posting", ages)}
+            {field(`metric${v}`, v + " available metric", metrics)}
+            {field(`report${v}`, v + " report name and date")}
+            {n[`metric${v}`] === exact ? (
+              <>
+                {field(`starts${v}`, v + " first starts")}
+                {field(`held${v}`, v + " reached three seconds")}
+              </>
+            ) : (
+              <p>Exact counts not available for {v}. No estimate used.</p>
+            )}
+          </section>
+        ))}
         <p>
           Screening rule · lead over five points and 1.96 standard errors, at
           least five holds and drops each. Audience differences can explain a

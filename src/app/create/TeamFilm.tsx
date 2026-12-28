@@ -30,6 +30,8 @@ export default function TeamFilm({
     [ok, approve] = useState(false),
     [progress, note] = useState(''),
     [busy, wait] = useState(false);
+  const [removing,setRemoving] = useState(false);
+  const [changed,setChanged] = useState(false);
   const [preview, show] = useState('');
   const active = useRef<AbortController | null>(null);
   useEffect(
@@ -92,6 +94,12 @@ export default function TeamFilm({
       }}
     >
       <h3>AI production team</h3>
+      <ol className="productionSteps" aria-label="Latest private production status">
+        <li aria-current={film.state === 'eligible' ? 'step' : undefined}>01　Brief</li>
+        <li aria-current={film.state === 'queued' ? 'step' : undefined}>02　Queue</li>
+        <li aria-current={film.state === 'working' ? 'step' : undefined}>03　Make &amp; review</li>
+        <li aria-current={film.state === 'ready' ? 'step' : undefined}>04　Private film</li>
+      </ol>
       {film.subject && <p>{film.subject === 'original' ? film.idea : briefs[film.subject]}</p>}
       {film.state === 'eligible' && (
         <>
@@ -104,7 +112,7 @@ export default function TeamFilm({
               aria-pressed={!original}
               onClick={() => {
                 custom(false);
-                approve(false);
+                if (ok) setChanged(true); approve(false);
               }}
             >
               Try an example
@@ -113,7 +121,7 @@ export default function TeamFilm({
               aria-pressed={original}
               onClick={() => {
                 custom(true);
-                approve(false);
+                if (ok) setChanged(true); approve(false);
               }}
             >
               Create your own video
@@ -130,7 +138,7 @@ export default function TeamFilm({
                   placeholder="What should your viewer learn and why?"
                   onChange={(e) => {
                     write(e.target.value);
-                    approve(false);
+                    if (ok) setChanged(true); approve(false);
                   }}
                 />
               </label>
@@ -149,7 +157,7 @@ export default function TeamFilm({
                   value={subject}
                   onChange={(e) => {
                     choose(e.target.value);
-                    approve(false);
+                    if (ok) setChanged(true); approve(false);
                   }}
                   style={{ maxWidth: '100%' }}
                 >
@@ -164,9 +172,11 @@ export default function TeamFilm({
             </>
           )}
           <p>
-            One request per invited account. Processing starts when an operator picks it up. Quality
-            checks may hold a film. Nothing is posted.
+            One pilot request per invited account. Removing it will not restore the allowance.
+            {' '}Processing starts when an operator picks it up. Quality checks may hold a film.
+            Nothing is posted.
           </p>
+          {changed && !ok && <p role="status">Changing the brief clears your consent. Review the new request and agree again before submitting.</p>}
           <label>
             <input type="checkbox" checked={ok} onChange={(e) => approve(e.target.checked)} /> I
             agree to MPDEE processing this {original ? 'idea' : 'sample'} with OpenAI and Pixabay
@@ -204,7 +214,7 @@ export default function TeamFilm({
           again.
         </p>
       )}
-      {film.state === 'withdrawn' && <p>Request removed. Your pilot place has been used.</p>}
+      {film.state === 'withdrawn' && <p>Request removed. Your pilot request is closed.</p>}
       {film.state === 'ready' && (
         <>
           <p>
@@ -247,19 +257,14 @@ export default function TeamFilm({
         </button>
       )}
       {film.state !== 'eligible' && film.state !== 'withdrawn' && (
-        <button
-          disabled={busy}
-          onClick={() => {
-            if (
-              confirm(
-                'Remove this request and any online film? Work already started may finish privately. This does not restore your place.',
-              )
-            )
-              act('withdrawFilm');
-          }}
-        >
-          Remove request and film
-        </button>
+        <div style={{marginTop:24, borderTop:'1px solid #919bb2',paddingTop:16}}>
+          {!removing ? <button type="button" disabled={busy} onClick={() => setRemoving(true)}>Remove request and film</button> :
+            <div role="group" aria-label="Confirm permanent removal" onKeyDown={(e)=>{if(e.key==='Escape')setRemoving(false)}}>
+              <p>Permanently remove the request and any online film? Work already started may finish privately. This does not restore your pilot request. Downloaded copies stay on your device.</p>
+              <button autoFocus type="button" onClick={()=>setRemoving(false)}>Keep my request</button>
+              <button type="button" disabled={busy} onClick={()=>{setRemoving(false);act('withdrawFilm')}}>Permanently remove</button>
+            </div>}
+        </div>
       )}
     </section>
   );

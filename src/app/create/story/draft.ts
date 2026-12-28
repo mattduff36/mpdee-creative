@@ -19,7 +19,7 @@ function parse(v: unknown):StoryFile {
   const rows=validate(x.rows.map(r=>{
     if(!r||typeof r!=='object'||(r.line!==undefined&&!Array.isArray(r.line)))fail();
     return {start:r.start,end:r.end,text:text(r.text,110),heading:text(r.heading,44),
-      credit:text(r.credit,60),photo:r.photo,line:r.line};
+      credit:text(r.credit,60),photo:r.photo,line:r.line,accent:r.accent};
   }));
   const copies:StoryFile['copies']={};
   for(const n of destinations)if(Object.prototype.hasOwnProperty.call(x.copies,n))copies[n]=text(x.copies[n],1800);

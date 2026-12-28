@@ -1,3 +1,4 @@
+import IdeaStart from './IdeaStart';
 import Layout from '@/components/Layout';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -80,20 +81,7 @@ export default function Home() {
   return (
     <>
     <Layout>
-      <section className="hero container" aria-labelledby="hero-title">
-        <div className="hero-copy">
-          <div className="eyebrow hero-eyebrow"><span className="status-dot" /> MPDEE Studio · Free beta</div>
-          <h1 id="hero-title">One idea.<br/>Three shapes.<br/><span style={{color:'#255adb'}}>Your video.</span></h1>
-          <p className="hero-description">Start with a few lines or bring your own clip. Trim it, add captions and make a version for each feed, right in your browser.</p>
-          <div className="hero-actions"><a className="button button-dark" href="/create/first">Make your first video <Arrow /></a><a className="text-link" href="/create/business">Create a brand video</a><a className="text-link" href="/create">Full editor &amp; uploads</a><Link className="text-link" href="/excel">Free Excel lessons</Link></div>
-          <p className="hero-note">Free to edit and export · No account needed · No commission</p>
-        </div>
-        <div className="cutArt" aria-hidden="true">
-          <div className="cutHead">MPDEE <strong>Studio</strong><span>9 : 16</span></div>
-          <div className="cutPoster"><small>FIELD NOTES　 /　 01</small><div className="cutSun" /><div className="cutHill" /><b>Chase the<br/>last light.</b><span>Film at golden hour</span></div>
-          <div className="cutTrack"><span>▶　00:06</span><i/><small>00:12</small></div>
-        </div>
-      </section>
+      <IdeaStart />
       <section className="container cutSteps" id="creator-guide" aria-label="How the video editor works">
         <div><small>01 / START</small><h2>Write the hook</h2><p>Plan a three-scene story or choose an MP4 or WebM that you own. Editing happens on your device.</p></div>
         <div><small>02 / EDIT</small><h2>Find the frame</h2><p>Try vertical, square or landscape. Adjust the trim and edit the words viewers see with the sound off.</p></div>

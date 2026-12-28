@@ -6,7 +6,24 @@ export type Row = {
   status: string;
   views: number | null;
 };
+export const exact = "Exact starts and 3s counts";
+export const metrics = [
+  "Not available",
+  "Processing",
+  "Public views",
+  "Stayed to watch / engaged views",
+  "Retention ratio or replay data",
+  "Other or uncertain",
+  exact,
+] as const;
+export const ages = ["Unknown", "24", "48", "72"] as const;
+const extra = {
+  networkB: "youtube", ageB: "Unknown",
+  metricA: metrics[0] as string, metricB: metrics[0] as string,
+  reportA: "", reportB: "", legacy: "",
+};
 export const blank = {
+  ...extra,
   scope: "Account",
   finding: "Unknown",
   checked: "",
@@ -15,7 +32,7 @@ export const blank = {
   expense: "",
   receipt: "",
   network: "youtube",
-  age: "24",
+  age: "Unknown",
   a: "",
   b: "",
   startsA: "",
@@ -67,7 +84,56 @@ export function evidence(x: unknown) {
   }
   return a;
 }
+function allowed(options: readonly string[], value: string) {
+  return options.includes(value);
+}
+export function restoreNotes(raw: unknown): Notes {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw Error();
+  const fields = raw as Record<string, unknown>;
+  const old = Object.keys(extra).every((key) => !(key in fields));
+  const n = { ...blank };
+  for (const key of Object.keys(blank) as (keyof Notes)[]) {
+    if (old && key in extra) continue;
+    const value = fields[key];
+    if (typeof value !== "string" || value.length > (key === "legacy" ? 14000 : 500))
+      throw Error();
+    n[key] = value;
+  }
+  if (old) {
+    n.networkB = n.network;
+    n.ageB = n.age;
+    n.legacy = JSON.stringify({
+      platform: n.network, hours: n.age,
+      A: [n.a, n.startsA, n.heldA], B: [n.b, n.startsB, n.heldB],
+    });
+    n.startsA = n.startsB = n.heldA = n.heldB = "";
+  }
+  if (![n.network,n.networkB].every(v => allowed(networks,v)) ||
+      ![n.age,n.ageB].every(v => allowed(ages,v)) ||
+      ![n.metricA,n.metricB].every(v => allowed(metrics,v))) throw Error();
+  if (n.metricA !== exact) n.startsA = n.heldA = "";
+  if (n.metricB !== exact) n.startsB = n.heldB = "";
+  return n;
+}
+export function changeNote(n: Notes, key: keyof Notes, value: string): Notes {
+  const next = { ...n, [key]: value };
+  if (value === n[key]) return next;
+  if (["a","age","network","metricA","reportA"].includes(key))
+    next.startsA = next.heldA = "";
+  if (["b","ageB","networkB","metricB","reportB"].includes(key))
+    next.startsB = next.heldB = "";
+  return next;
+}
 export function direction(s: Notes) {
+  if (s.metricA !== exact || s.metricB !== exact)
+    return "Exact three-second comparison not available. Leave missing counts blank.";
+  if (!allowed(networks,s.network) || s.network !== s.networkB ||
+      !allowed(ages,s.age) || s.age === "Unknown" || s.age !== s.ageB)
+    return "No comparison. Match the platform and hours covered for both openings.";
+  if (!s.reportA.trim() || !s.reportB.trim())
+    return "Identify both reports before comparing.";
+  if ([s.startsA,s.startsB,s.heldA,s.heldB].some(v => !v.trim()))
+    return "No reliable winner. Exact counts incomplete. Missing data is not zero.";
   const data = [s.startsA, s.startsB, s.heldA, s.heldB];
   const [a, b, x, y] = data.map(Number);
   if (
@@ -85,11 +151,11 @@ export function direction(s: Notes) {
     1.96 * Math.sqrt(((x / a) * (1 - x / a)) / a + ((y / b) * (1 - y / b)) / b);
   if (
     Math.min(x, y, a - x, b - y) < 5 ||
-    Math.abs(diff) <= Math.max(0.05, margin)
+    Math.abs(diff) <= Math.max(0.05, margin) + Number.EPSILON
   )
     return "No reliable winner. Keep both openings in review.";
   return (
-    "Test " +
+    s.network + " · " + s.age + " h · Test " +
     (diff > 0 ? "A" : "B") +
     " again · " +
     (Math.abs(diff) * 100).toFixed(1) +

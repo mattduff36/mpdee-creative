@@ -161,8 +161,7 @@ async function check(a: Assets, p: Project) {
 async function hash(b: ArrayBuffer) {
   return new Uint8Array(await crypto.subtle.digest('SHA-256', b));
 }
-export async function pack({ draft, assets }: Take) {
-  if(draft.style==='Brand photos'&&!assets.image)throw Error('Restore your photo archive before saving.');
+function envelope({draft, assets}: Take) {
   const { id, history, ...project } = draft;
   void id;
   void history;
@@ -178,6 +177,16 @@ export async function pack({ draft, assets }: Take) {
       })),
     }),
   );
+  const bytes = parts.reduce((n,[,file]) => n + file.size, 0) + 12 + header.length + 32;
+  return {header, parts, fits: header.length <= 16384 && bytes <= max};
+}
+export function backupFits(take: Take) {
+  return envelope(take).fits;
+}
+export async function pack(take: Take) {
+  if(take.draft.style==='Brand photos'&&!take.assets.image)throw Error('Restore your photo archive before saving.');
+  const {header, parts, fits} = envelope(take);
+  if (!fits) throw Error('Backup exceeds the 16 MiB or edit detail limit. Keep original files and reduce the source size or project detail.');
   const size = new DataView(new ArrayBuffer(4));
   size.setUint32(0, header.length);
   const raw = new Blob(['MPDEE01!', size, header, ...parts.map((x) => x[1])]);
@@ -222,11 +231,23 @@ const name = 'mpdee-device-v1';
 async function dbRun<T>(write: boolean, run: (s: IDBObjectStore, done: (v: T) => void) => void) {
   return new Promise<T>((resolve, reject) => {
     const r = indexedDB.open(name, 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('media');
+    let stopped = false;
+    r.onblocked = () => {
+      stopped = true;
+      reject(Error('Storage is busy. Close other Studio tabs, then try again or save an archive.'));
+    };
+    r.onupgradeneeded = () => {
+      if(stopped){r.transaction?.abort();return}
+      r.result.createObjectStore('media');
+    };
     r.onerror = () => reject(r.error);
     r.onsuccess = () => {
-      const db = r.result,
-        tx = db.transaction('media', write ? 'readwrite' : 'readonly');
+      const db = r.result;
+      if(stopped){db.close();return}
+      db.onversionchange=()=>db.close();
+      let tx:IDBTransaction;
+      try{tx=db.transaction('media', write ? 'readwrite' : 'readonly')}
+      catch{db.close();reject(Error('Device storage unavailable. Keep the originals.'));return}
       let value: T;
       tx.oncomplete = () => {
         db.close();

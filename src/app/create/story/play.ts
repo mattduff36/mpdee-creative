@@ -12,11 +12,7 @@ export async function playStory(canvas:HTMLCanvasElement,film:Film,video:HTMLVid
     if(video){
       video.muted=true;
       video.loop=false;
-      video.currentTime=0;
-      if(video.seeking)await new Promise<void>((ok,fail)=>{
-        const limit=setTimeout(()=>fail(Error('The video did not rewind.')),5000);
-        video.onseeked=()=>{clearTimeout(limit);ok()};
-      });
+      await rewind(video,signal);
     }
     if(signal.aborted)throw Error('Cancelled.');
     paint(canvas,film,0,video);
@@ -80,7 +76,28 @@ export async function playStory(canvas:HTMLCanvasElement,film:Film,video:HTMLVid
     cancelAnimationFrame(req);
     if(rec?.state==='recording')rec.stop();
     stream?.getTracks().forEach(track=>track.stop());
-    if(video){video.pause();video.onseeked=null}
+    if(video)video.pause();
     await context?.close();
   }
+}
+
+// Preview cleanup owns onseeked. Recording needs an independent listener.
+export async function rewind(video:HTMLVideoElement,signal:AbortSignal){
+  await new Promise<void>((ok,fail)=>{
+    const finish=(error?:Error)=>{
+      clearTimeout(limit);
+      video.removeEventListener('seeked',ready);
+      signal.removeEventListener('abort',cancel);
+      if(error)fail(error);else ok();
+    };
+    const ready=()=>{
+      if(!video.seeking && video.currentTime<.04 && video.readyState>=2)finish();
+    };
+    const cancel=()=>finish(Error('Cancelled.'));
+    const limit=setTimeout(()=>finish(Error('The video did not rewind.')),5000);
+    if(signal.aborted){cancel();return}
+    video.addEventListener('seeked',ready);
+    signal.addEventListener('abort',cancel,{once:true});
+    try{video.currentTime=0;ready()}catch{finish(Error('The video did not rewind.'))}
+  });
 }

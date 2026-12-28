@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { guidedProject, makeGuidance, type CreatorBrief } from './guidedBrief';
 import type { Project } from './local';
 
@@ -13,6 +13,21 @@ export default function GuidedCreator({ apply, disabled }: {
   const [selection, select] = useState<number | null>(null);
   const [ending, setEnding] = useState('');
   const [hook, setHook] = useState('');
+  const [lost, setLost] = useState(false);
+  useEffect(() => {
+    if (location.hash !== '#studio-idea') return;
+    history.replaceState(history.state, '', location.pathname + location.search);
+    try {
+      const raw = sessionStorage.getItem('studio.handoff');
+      sessionStorage.removeItem('studio.handoff');
+      const data = JSON.parse(raw || 'null');
+      const age = Date.now() - data.at;
+      if (typeof data.topic !== 'string' || !data.topic.trim() || data.topic.length > 64 ||
+        !Number.isFinite(age) || age < 0 || age > 300000) throw Error();
+      setBrief(old => ({ ...old, topic: data.topic }));
+      setShow(true);
+    } catch { setLost(true); }
+  }, []);
   const guidance = makeGuidance(brief);
   const active = selection ?? guidance?.recommended ?? 0;
   function update(changes: Partial<CreatorBrief>) {
@@ -23,6 +38,7 @@ export default function GuidedCreator({ apply, disabled }: {
     <details className="guidedCreator" open>
       <summary><span>Start with an idea</span><small>Get a simple plan · no sign-in</small></summary>
       <fieldset disabled={disabled}>
+        {lost && !brief.topic && <p role="status">Your idea could not be restored. Type it below to continue.</p>}
         <p>Enter a topic for a 12-second silent video. Choose a template, edit the words and export on this device.</p>
         <label>
           Your topic

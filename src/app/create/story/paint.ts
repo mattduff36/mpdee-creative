@@ -120,7 +120,12 @@ export function paint(canvas:HTMLCanvasElement,film:Film,t:number,video?:HTMLVid
     const a=ease((t-b.start+.025)/Math.min(.15,length*.18))*ease((b.end-t)/Math.min(.1,length*.14));
     g.globalAlpha=a;
     const central=!video&&!photo&&!label;
-    type(b.text,(central?575:946)+(1-a)*14,central?58:39,central?5:4,544,central?display:'bold SIZE Arial',cream);
+    if(b.accent){
+      const width=196*ease((t-b.start)/Math.min(.45,length*.4));
+      g.fillStyle=accent;
+      g.fillRect(340-width/2,central?760:1060,width,5);
+    }
+    type(b.text,(central?575:946)+(1-a)*(b.accent?40:14),central?58:39,central?5:4,544,central?display:'bold SIZE Arial',cream);
   }
   g.restore();
 }

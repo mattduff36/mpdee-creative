@@ -1,7 +1,7 @@
 'use client';
 import { useRef, useState, useEffect } from 'react';
 import { download } from './local';
-import type { Take } from './device';
+import { backupFits, type Take } from './device';
 export default function Library({
   take,
   restore,
@@ -21,6 +21,7 @@ export default function Library({
     [busy, work] = useState(false);
   const seen = useRef(''),
     current = useRef(0);
+  const fits = backupFits(take);
   const id = actor && take.draft.id.startsWith('cloud:') ? take.draft.id.slice(6) : '';
   useEffect(
     () => () => {
@@ -118,7 +119,8 @@ export default function Library({
   }
   return (
     <details className="library">
-      <summary>Device media and editable archives</summary>
+      <summary>Device media and editable archives{!fits && ' · Backup too large'}</summary>
+      {!fits && <p role="status">This edit exceeds the 16 MiB backup or project detail limit. Keep the originals. You can still edit and export. Trimming does not shrink the original file.</p>}
       <p>
         Your video or still image, optional recording and edit settings stay in this browser. Use
         one encrypted snapshot per online project, up to five per browser and 16 MiB each. Saving is
@@ -136,7 +138,7 @@ export default function Library({
         {!rights && <p>Confirm media rights under Source before saving or opening files.</p>}
         {id ? (
           <>
-            <button disabled={!rights} onClick={() => run('save')}>
+            <button disabled={!rights || !fits} onClick={() => run('save')}>
               Save encrypted device copy
             </button>
             <button disabled={!rights} onClick={() => run('restore')}>
@@ -152,7 +154,7 @@ export default function Library({
           A .mpdee archive is an unencrypted, editable backup with original media. It excludes
           account details and journals. Keep it private. The social ZIP is for posting only.
         </p>
-        <button disabled={!rights} onClick={() => run('archive')}>
+        <button disabled={!rights || !fits} onClick={() => run('archive')}>
           Download editable archive
         </button>
         <label>

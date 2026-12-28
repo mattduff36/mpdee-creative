@@ -2,6 +2,8 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {download,initial,inspectFile,destinations,type Network} from '../local';
 import {picture} from '../device';
+import {handoffKey,seed,retime} from './seed';
+import {Revise} from './SceneRevision';
 import FirstFilm from './FirstFilm';
 import {encodeDraft,readDraft} from './draft';
 import { PostReview } from '../PostReview';
@@ -30,6 +32,19 @@ export default function Story(){
   const [copies,changeCopy]=useState<Partial<Record<Network,string>>>({});
   const [credit,creditLine]=useState('');
   const [result,url]=useState('');
+  const [target,aim]=useState(24);
+  useEffect(()=>{
+    if(location.hash!=='#continue-story')return;
+    window.history.replaceState(window.history.state,'',location.pathname+location.search);
+    try{
+      const text=sessionStorage.getItem(handoffKey);
+      sessionStorage.removeItem(handoffKey);
+      const next=seed(text||'',Date.now());
+      setRows(next.rows);script(next.rows.map(r=>r.text).join('\n'));name(next.title);choose(next.network);
+      needClip(true);confirm(false);save([]);keep(null);
+      say('Your three lines are here. Add a real example before the ending, then estimate the timing. Confirm the facts and attach footage before exporting.');
+    }catch{say('No current handoff was found. This is the example. Paste your own script below.')}
+  },[]);
   const summary=useMemo(()=>sound?voiceReview(sound):null,[sound]);
   const duration=finish(rows,sound?.duration||0);
   const film=useMemo(()=>({title,theme,photos,rows,duration}),[title,theme,photos,rows,duration]);
@@ -198,16 +213,26 @@ export default function Story(){
           <p>One line per scene, up to 24. Timing is estimated from text. For a recorded voice, import its matching SRT file.</p>
           <label>New script<textarea rows={4} value={input} maxLength={16000} onChange={e=>script(e.target.value)}/></label>
           <button onClick={()=>read(input)}>Replace scenes from script</button>
+          <label>Target length for plain lines<select value={target} onChange={e=>aim(Number(e.target.value))}>
+            {[24,36,60].map(t=><option value={t} key={t}>{t} seconds</option>)}
+          </select></label>
+          <p>Use at least four lines. This replaces the scene settings with a timed draft and leaves a short closing pause. Undo restores the previous scenes.</p>
+          <button onClick={()=>{
+            try{replace(retime(input,target),0);say('Timing estimated. Check the cut against your footage and voice.')}
+            catch(e){say((e as Error).message)}
+          }}>Estimate scene timing</button>
           {upload('captions','Replace scenes from SRT','.srt')}
           </details>
           <p>Use only material you have permission to edit. The background is centre-cropped and muted. Start your WAV at the beginning of the film.</p>
           {upload('sound','Optional narration · PCM WAV','.wav')}
           {sound&&<button onClick={()=>{voice(undefined);invalidate()}}>Remove narration</button>}
+          <p>Keep your original footage. A saved story file holds the edit only. Reattach your video and narration after reopening.</p>
           {upload('background','Background footage · up to 50 MiB','.mp4,.mov,.webm')}
           {background&&<button onClick={()=>{footage(undefined);setRows(rows.map(r=>({...r,line:undefined})));save([]);invalidate()}}>Remove background</button>}
         </fieldset>
         <fieldset disabled={busy||loading}>
           <legend>2 · Direct the scenes</legend>
+          <Revise rows={rows} apply={change=>replace(change.next,change.index)}/>
           <label>Scene<select value={active} onChange={e=>select(Number(e.target.value))}>{rows.map((r,i)=><option key={i} value={i}>{i+1} · {r.start.toFixed(2)}s · {r.text.slice(0,36)}</option>)}</select></label>
           <label>Caption<textarea maxLength={110} value={b.text} onChange={e=>edit({text:e.target.value})}/></label>
           <label>Display heading (optional)<input maxLength={44} value={b.heading} onChange={e=>edit({heading:e.target.value})}/></label>
