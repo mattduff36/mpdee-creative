@@ -1,3 +1,6 @@
+import {SeriesDefaults} from './SeriesDefaults';
+import {Modes,ProducerReview} from './ProducerReview';
+import {followUp,type Mode} from './producerPolicy';
 import { useEffect, useState } from 'react';
 import { guidedProject, makeGuidance, type CreatorBrief } from './guidedBrief';
 import type { Project } from './local';
@@ -9,6 +12,8 @@ export default function GuidedCreator({ apply, disabled }: {
   const [brief, setBrief] = useState<CreatorBrief>({
     topic: '', audience: '', objective: 'teach', time: 'short', production: 'text', detail: '',
   });
+  const [scope,setScope]=useState<"motion"|"mixed"|"unspecified">("unspecified");
+  const [mode,setMode]=useState<Mode>("Work with me");
   const [show, setShow] = useState(false);
   const [selection, select] = useState<number | null>(null);
   const [ending, setEnding] = useState('');
@@ -32,6 +37,7 @@ export default function GuidedCreator({ apply, disabled }: {
   const active = selection ?? guidance?.recommended ?? 0;
   function update(changes: Partial<CreatorBrief>) {
     if (changes.topic !== undefined) { select(null); setHook(''); setEnding(''); setShow(false); }
+    if(changes.production)setScope(changes.production==="footage"?"motion":"unspecified");
     setBrief((old) => ({ ...old, ...changes }));
   }
   return (
@@ -42,7 +48,7 @@ export default function GuidedCreator({ apply, disabled }: {
         <p>Enter a topic for a 12-second silent video. Choose a template, edit the words and export on this device.</p>
         <label>
           Your topic
-          <input value={brief.topic} maxLength={64} placeholder="e.g. Hidden Britain, cars or cafes"
+          <input id="producer-topic" value={brief.topic} maxLength={64} placeholder="e.g. Hidden Britain, cars or cafes"
             onChange={(e) => update({ topic: e.target.value })} />
         </label>
         <details className="briefOptions"><summary>Audience, time and media options</summary>
@@ -79,10 +85,13 @@ export default function GuidedCreator({ apply, disabled }: {
         </div>
         </details>
         <label>
-          A fact or offer detail you can verify <span>(optional)</span>
+          {followUp(brief)||"A fact or offer detail you can verify"} <span>(optional)</span>
           <input value={brief.detail} maxLength={64} placeholder="Your own checked detail"
             onChange={(e) => update({ detail: e.target.value })} />
         </label>
+        {followUp(brief)&&<small>Type one true detail or leave this blank for a neutral introduction. No invented offers.</small>}
+        <Modes mode={mode} setMode={setMode}/>
+        <SeriesDefaults mode={mode} change={setMode} closing={setEnding}/>
         <button type="button" className="primary" disabled={!guidance} onClick={() => setShow(true)}>
           Show my starting plan
         </button>
@@ -125,13 +134,14 @@ export default function GuidedCreator({ apply, disabled }: {
               </label>
               <small>Answer your opening question or give viewers one useful next step.</small>
               <ol>{guidedProject(brief, active, hook, ending)?.words?.map((line, i) => <li key={i}>{line}</li>)}</ol>
-              <small>Check facts and permissions before sharing. This silent draft uses illustrations. Add your own media in the full editor.</small>
+              <small>{scope==="unspecified"?"Check facts and permissions before sharing. This silent draft uses illustrations.":"This is an outline. Your media requirements remain in effect."}</small>
             </div>
-            <button type="button" className="primary" onClick={() => {
-              const draft = guidedProject(brief, active, hook, ending);
-              if (draft) apply(draft);
-            }}>Use this direction in my video</button>
-            <p>Replaces the current title, scenes, format and four post notes. Undo restores the version from before your first application; edit every line below.</p>
+            <ProducerReview key={JSON.stringify([brief,active,hook,ending,mode,scope])} scope={scope} setScope={setScope} mode={mode} brief={brief}
+              words={guidedProject(brief,active,hook,ending)?.words || []} setClose={setEnding} apply={()=>{
+                const draft=guidedProject(brief,active,hook,ending);
+                if(draft)apply(draft);
+              }}/>
+            {scope==="unspecified"&&<p>Applying a plan changes the title, scenes, format and four post notes. Undo restores the previous draft.</p>}
           </div>
         )}
       </fieldset>

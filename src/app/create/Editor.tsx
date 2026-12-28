@@ -722,7 +722,7 @@ export default function Editor({
         </>
       )}
       {guided && (
-        <GuidedCreator
+        <GuidedCreator key={online || "guest"}
           disabled={busy || loading || deviceBusy}
           apply={(draft) => {
             setGuidedUndo((previous) => previous ?? ({
@@ -961,7 +961,7 @@ export default function Editor({
               Smaller export for Buffer drafts · reduced quality, check file size after export
             </label>
             <label className="right">
-              <input
+              <input id="producer-rights"
                 type="checkbox"
                 checked={rights}
                 onChange={(e) => {
@@ -984,7 +984,7 @@ export default function Editor({
               Choose video · MP4, WebM or MOV up to 50 MiB
               <small style={{display:'block'}}>Video stays on this device. Keep your original. Editable backups include all media and settings and must fit within 16 MiB.</small>
               {clip && clip.size >= 16 * 1048576 && <strong role="status">Too large for backup. Editing and export remain available.</strong>}
-              <input
+              <input id="producer-media"
                 type="file"
                 ref={file}
                 disabled={!rights || loading}

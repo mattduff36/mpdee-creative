@@ -52,6 +52,16 @@ export function makeGuidance(brief: CreatorBrief) {
             { name: 'A personal perspective', rationale: 'Use your own experience to make the subject specific without making general claims.', ideas: [`Why ${topic} interests you`, `A moment involving ${topic}`, `Something you noticed about ${topic}`], hook: `What drew you to ${topic}?`, scene: 'Share your own observation.' },
             { name: 'Compare and explore', rationale: 'A side-by-side question creates a clear structure for an episode.', ideas: [`Two approaches to ${topic}`, `A before and after of ${topic}`, `One choice to explore in ${topic}`], hook: `How would you approach ${topic}?`, scene: 'Describe a difference you can show.' },
           ];
+  if (cafes && detail && !/\b(cup|coffee|espresso|cappuccino|latte|tea|brew|drink|mocha)\b/i.test(detail)) {
+    const baking=/\b(bake|bread|cakes?|sourdough|loaf|pastries)\b/i.test(detail);
+    directions[0]={
+      name: baking?'Behind the bake':'Behind the counter',
+      hook: baking?'What’s baking at the café?':'What makes this café different?',
+      scene:detail, rationale:'Lead with the detail you supplied and show it in context.',
+      ideas:baking?['Show the bake','A detail of the finished result','What to pair with it']:['The detail up close','How it works','A visitor’s view']
+    };
+    directions[2]={name:'A closer look',hook:'What would you notice first?',rationale:'Invite viewers to look again at a verified detail.',scene:detail,ideas:['The setting','A small detail','The wider view']};
+  }
   const recommended = brief.objective === 'document' ? 1 : brief.objective === 'invite' ? 2 : 0;
   const format = brief.production === 'footage'
     ? 'Vertical, three short scenes with your own footage'
@@ -83,6 +93,8 @@ export function guidedProject(brief: CreatorBrief, selected: number, hookEdit: s
   const middle = guidance.detail || ideas[selected];
   const close = clean(ending, 64) || (theme === 'Hidden places' ? 'Which local clue would you trace next?'
     : theme === 'One detail' ? 'What would you check before travelling?'
+        : theme === 'Behind the bake' ? 'What would you pair it with?'
+    : theme === 'Behind the counter' ? 'What would you like to see next?'
     : theme === 'Behind the cup' ? 'How do you like yours?'
     : ['What would you try first?', 'What did you notice?', 'Which would you choose?'][selected]);
   const context = guidance.topic + ' · ' + direction.name;

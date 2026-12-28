@@ -3,6 +3,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {download,initial,inspectFile,destinations,type Network} from '../local';
 import {picture} from '../device';
 import {handoffKey,seed,retime} from './seed';
+import {timingRepair} from './timingRepair';
 import {Revise} from './SceneRevision';
 import FirstFilm from './FirstFilm';
 import {encodeDraft,readDraft} from './draft';
@@ -57,6 +58,9 @@ export default function Story(){
       return r;
     }catch(e){return {errors:[(e as Error).message],warnings:[]}}
   },[rows,sound,summary,photos,background,duration,title]);
+  const [previewTiming,showTiming]=useState<Beat[]>();
+  const undoButton=useRef<HTMLButtonElement>(null);
+  const timing=useMemo(()=>timingRepair({rows,voice:!!sound,images:photos.length,footage:background?.duration}),[rows,sound,photos,background]);
   const b=rows[active];
   const track=useMemo(()=>({srt:subtitles(rows),sourceCredit:[credit,...rows.filter(r=>r.photo>0).map(r=>r.credit)].filter(Boolean).join('\n')||undefined,times:coverIndices(rows).map(i=>(rows[i].start+rows[i].end)/2)}),[rows,credit]);
   const project=useMemo(()=>{
@@ -105,10 +109,22 @@ export default function Story(){
     finally{load(false)}
   }
   function invalidate(){
-    keep(null);confirm(false);say('Draft changed. Check the new version before exporting.');
+    showTiming(undefined);keep(null);confirm(false);say('Draft changed. Check the new version before exporting.');
   }
   function replace(next:Beat[],index:number){
     save(h=>[rows,...h].slice(0,30));setRows(next);select(index);invalidate();
+  }
+  function applyTiming(){
+    if(busy||loading||job.current||previewTiming!==rows||timing.state!=='ready')return;
+    const checked=timingRepair({rows,voice:!!sound,images:photos.length,footage:background?.duration});
+    showTiming(undefined);
+    if(checked.state!=='ready'){
+      say(checked.state==='held'?checked.reason:'Check the current scenes again.');
+      return;
+    }
+    replace(checked.next,checked.changed[0]);
+    say('Timing changed. Preview the scenes against your visuals and check permissions again before a new export. Undo scene edit restores the old timing.');
+    requestAnimationFrame(()=>undoButton.current?.focus());
   }
   function edit(change:Partial<Beat>){replace(rows.map((r,i)=>i===active?{...r,...change}:r),active)}
   function read(text:string){
@@ -232,6 +248,17 @@ export default function Story(){
         </fieldset>
         <fieldset disabled={busy||loading}>
           <legend>2 · Direct the scenes</legend>
+          {timing.state==='held'&&<p>Timing help · {timing.reason}</p>}
+          {timing.state==='ready'&&(previewTiming!==rows?
+            <button type="button" onClick={()=>showTiming(rows)}>Preview timing repair</button>:
+            <div>
+              <strong>Give captions time to read</strong>
+              <p>Local timing only. Words and media stay unchanged. Check the new times against your shots, especially imported captions. The current export will be cleared.</p>
+              <p>Story length · {duration.toFixed(3)}s → {timing.duration.toFixed(3)}s</p>
+              <ul>{timing.changed.map(i=><li key={i}>Scene {i+1} · {rows[i].start.toFixed(3)}–{rows[i].end.toFixed(3)}s → {timing.next[i].start.toFixed(3)}–{timing.next[i].end.toFixed(3)}s</li>)}</ul>
+              <button type="button" onClick={applyTiming}>Apply timing repair</button>
+              <button type="button" onClick={()=>showTiming(undefined)}>Keep original timing</button>
+            </div>)}
           <Revise rows={rows} apply={change=>replace(change.next,change.index)}/>
           <label>Scene<select value={active} onChange={e=>select(Number(e.target.value))}>{rows.map((r,i)=><option key={i} value={i}>{i+1} · {r.start.toFixed(2)}s · {r.text.slice(0,36)}</option>)}</select></label>
           <label>Caption<textarea maxLength={110} value={b.text} onChange={e=>edit({text:e.target.value})}/></label>
@@ -247,7 +274,7 @@ export default function Story(){
           <label>Picture<select value={b.photo} onChange={e=>edit({photo:Number(e.target.value),credit:''})}><option value="0">No photograph</option>{photos.map((_,i)=><option value={i+1} key={i}>Photo {i+1}</option>)}</select></label>
           {photos.length<6&&upload('photo','Add photo to this scene · JPEG or PNG','.png,.jpeg,.jpg')}
           {b.photo>0&&<label>Photo credit<input value={b.credit} maxLength={60} onChange={e=>edit({credit:e.target.value})}/></label>}
-          <button disabled={!history.length} onClick={()=>{const prev=history[0];setRows(prev);select(Math.min(active,prev.length-1));save(history.slice(1));invalidate()}}>Undo scene edit</button>
+          <button ref={undoButton} disabled={!history.length} onClick={()=>{const prev=history[0];setRows(prev);select(Math.min(active,prev.length-1));save(history.slice(1));invalidate()}}>Undo scene edit</button>
           <button disabled={!!issues.errors.length} onClick={()=>download(new Blob([track.srt],{type:'text/plain'}),'captions.srt')}>Save captions and timing</button>
         </fieldset>
         {clip&&result&&<fieldset disabled={busy||loading}>
