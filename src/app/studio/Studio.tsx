@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import OwnerLab from "./OwnerLab";
 import Overview from "./Overview";
+import ResearchResult from "./ResearchResult";
 import Commerce from "./Commerce";
 export type Video = {
   views?:number; subscribersGained?:number;
@@ -303,9 +304,9 @@ export default function Studio({
       <h2>Activity</h2>
       {!data?.events.length && <p>No dashboard changes yet.</p>}
       {data?.events.map((e) => (
-        <p className="event" key={e.id}>
-          <small>{when(e.at)}</small> {e.message}
-        </p>
+        <div className="event" key={e.id}>
+          <small>{when(e.at)}</small> <ResearchResult message={e.message} />
+        </div>
       ))}
     </section>
   );
@@ -534,7 +535,7 @@ export default function Studio({
                         {when(j.updated)} · {j.kind} · {j.status}
                       </small>
                       <h3>{j.payload}</h3>
-                      <p>{j.message}</p>
+                      {j.kind === "research" && j.status === "completed" ? <ResearchResult message={j.message} /> : <p>{j.message}</p>}
                       {j.status === "failed" ? (
                         <button
                           disabled={busy}
