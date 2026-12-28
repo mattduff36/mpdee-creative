@@ -13,9 +13,9 @@ function click(name:string){
  act(()=>b.click())
 }
 const film:FilmStatus={state:'eligible',subject:null,idea:null,credits:null,digest:null,bytes:null,reads:0};
-test('Only consent for the revised request permits submission',()=>{
+test('Only consent for the revised request permits a replacement',()=>{
  const run=jest.fn();
- act(()=>root.render(<TeamFilm actor="a" film={film} act={run}/>));
+ act(()=>root.render(<TeamFilm actor="a" film={{...film,replacement:true}} act={run}/>));
  act(()=>node.querySelector('input')!.click());click('Create your own video');
  expect(node.textContent).toContain('clears your consent');
  expect(node.querySelector('input')!.checked).toBe(false);

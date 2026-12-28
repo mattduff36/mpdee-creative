@@ -116,6 +116,8 @@ export default function Cloud({
           consent: true,
           review: 'ai-v1',
         };
+      if ((op === 'film' || op === 'withdrawFilm') && state?.film?.replacement)
+        body.replacement = true;
       if (op === 'journal') body.journal = journal;
       if (op === 'save') {
         const data: Partial<Project> = { ...draft };
@@ -430,7 +432,7 @@ export default function Cloud({
           <>
             {state.film && (
               <TeamFilm
-                key={state.actor + state.film.state}
+                key={state.actor + state.film.state + (state.film.replacement ? '-replacement' : '')}
                 actor={state.actor}
                 film={state.film}
                 act={(op, choice, idea) => void act(op, undefined, undefined, choice, idea)}

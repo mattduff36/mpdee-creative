@@ -7,6 +7,7 @@ const briefs = {
   wind: 'Wind power · How do spinning blades make electricity?',
 };
 export type FilmStatus = {
+  replacement?: boolean;
   state: 'eligible' | 'queued' | 'working' | 'ready' | 'held' | 'withdrawn';
   subject: keyof typeof briefs | 'original' | null;
   idea: string | null;
@@ -172,7 +173,9 @@ export default function TeamFilm({
             </>
           )}
           <p>
-            One pilot request per invited account. Removing it will not restore the allowance.
+            {film.replacement
+              ? 'Your first production failed. You can request one replacement within the remaining pilot budget. Review your new request and consent again.'
+              : 'One pilot film per invited account. Your allowance is reserved until delivery. A verified production failure may qualify for one replacement.'}
             {' '}Processing starts when an operator picks it up. Quality checks may hold a film.
             Nothing is posted.
           </p>

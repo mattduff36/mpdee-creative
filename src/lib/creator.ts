@@ -138,6 +138,7 @@ const input = z.discriminatedUnion('op', [
   z
     .object({
       op: z.literal('originalFilm'),
+      replacement: z.literal(true).optional(),
       actor,
       subject: z.literal('original'),
       idea: z
@@ -154,13 +155,14 @@ const input = z.discriminatedUnion('op', [
   z
     .object({
       op: z.literal('film'),
+      replacement: z.literal(true).optional(),
       actor,
       subject: z.enum(['canal', 'car', 'wind']),
       consent: z.literal(true),
       review: z.literal('ai-v1'),
     })
     .strict(),
-  z.object({ op: z.literal('withdrawFilm'), actor }).strict(),
+  z.object({ op: z.literal('withdrawFilm'), actor, replacement: z.literal(true).optional() }).strict(),
   z
     .object({
       op: z.literal('filmPart'),
@@ -586,14 +588,14 @@ export function creatorService(
       if (body.op === 'film' || body.op === 'originalFilm') {
         if (!policy.invites || policy.limit !== 5 || !policy.enrol) return reject(503);
         const result = await pool.query(
-          "update creator_film set state='queued',review_optin='ai-v1',subject=$2,idea=$3,requested=now() where owner_id=$1 and state='eligible' returning job",
-          [who, body.subject, body.subject === 'original' ? body.idea : null],
+          "update creator_film set state='queued',review_optin='ai-v1',subject=$2,idea=$3,requested=now() where owner_id=$1 and state='eligible' and debited_at is null and (replaced_job is not null)=$4::boolean returning job",
+          [who, body.subject, body.subject === 'original' ? body.idea : null, body.replacement === true],
         );
         if (!result.rowCount) return reject(409);
       } else if (body.op === 'withdrawFilm') {
         const result = await pool.query(
-          "update creator_film set state='withdrawn',review_optin=null,subject=null,idea=null,credits=null,movie=null,digest=null,requested=null where owner_id=$1 and state not in ('eligible','withdrawn')",
-          [who],
+          "update creator_film set state='withdrawn',review_optin=null,subject=null,idea=null,credits=null,movie=null,digest=null,requested=null where owner_id=$1 and state not in ('eligible','withdrawn') and (replaced_job is not null)=$2::boolean",
+          [who, body.replacement === true],
         );
         if (!result.rowCount) return reject(409);
       } else {
@@ -723,7 +725,7 @@ export function creatorService(
         ? {
             film: (
               await pool.query(
-                'select state,subject,idea,requested,review_optin,credits,digest,octet_length(movie) as bytes,reads from creator_film where owner_id=$1',
+                'select state,(replaced_job is not null) as replacement,subject,idea,requested,review_optin,credits,digest,octet_length(movie) as bytes,reads from creator_film where owner_id=$1',
                 [who],
               )
             ).rows[0],
