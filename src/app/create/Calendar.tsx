@@ -1,4 +1,5 @@
 'use client';
+import { Workflow, Hold, labels, type Rule } from '../Publishing';
 import { useState, useEffect, useRef } from 'react';
 import { instants, wall } from '../../lib/planClock';
 import { download, destinations, Network, Project } from './local';
@@ -9,6 +10,7 @@ type Target = {
   name: string;
   text: string;
   linked?: boolean;
+  rule?: Rule;
 };
 type Plan = {
   id: string;
@@ -168,6 +170,7 @@ export default function Calendar({
       }}
     >
       <summary>Publication calendar</summary>
+      <Hold />
       <p>
         Plan privately across projects. Refresh to check due times and accounts saved in this
         session. Live provider access is checked separately. Automatic publishing and scheduling are
@@ -193,12 +196,12 @@ export default function Calendar({
                 <p>
                   {p.payload.local.replace('T', ' ')} · {p.payload.zone}
                   <br />
-                  {when(p.due)}
+                  {when(p.due)} · Revision {p.revision} {project?.id===p.project && project.revision!==p.revision && '· Project has changed'}
                 </p>
                 {p.payload.targets.map((t) => (
                   <p key={t.service}>
                     <strong>
-                      {network(t.service)} · {t.name}
+                      {network(t.service)} · {t.name} · {labels[t.rule?.override ?? t.rule?.mode ?? 'draft']} (plan only)
                       {t.channel
                         ? t.linked
                           ? ' · saved connection'
@@ -351,7 +354,7 @@ export default function Calendar({
                                 const c = board.choices.find(
                                   (c) => c.service === service && c.id === e.target.value,
                                 );
-                                update({ channel: c?.id || null, name: c?.name || 'Manual' });
+                                update({ rule: undefined, channel: c?.id || null, name: c?.name || 'Manual' });
                               }}
                             >
                               <option value="">Manual export</option>
@@ -364,6 +367,7 @@ export default function Calendar({
                                 ))}
                             </select>
                           </label>
+                          <Workflow name={n} rule={row.rule} set={rule=>update({rule})} video />
                           <label>
                             {n} plan text
                             <textarea
@@ -386,7 +390,7 @@ export default function Calendar({
                 {chosen.map((t) => (
                   <p key={t.service}>
                     <strong>
-                      {network(t.service)} · {t.name} {t.channel}
+                      {network(t.service)} · {t.name} · {labels[t.rule?.override ?? t.rule?.mode ?? 'draft']} (plan only) {t.channel}
                     </strong>
                     <br />
                     {t.text || 'Enter post text'}

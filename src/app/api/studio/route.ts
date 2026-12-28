@@ -8,7 +8,7 @@ export async function GET() {
   if (!(await session())) return deny();
   const q = async (sql: string) => (await pool().query(sql, [channel])).rows;
   const [[row], jobs, events, history] = await Promise.all([
-    q("select snapshot,settings,seen from studio_channel where id=$1"),
+    q("select snapshot,settings-'publishing' as settings,settings->'publishing' as publishing,seen from studio_channel where id=$1"),
     q(
       withCards+" order by j.created desc limit 100",
     ),
@@ -20,7 +20,7 @@ export async function GET() {
   return Response.json(
     {
       ...row,
-      settings: { ...defaults, ...row.settings },
+      settings: { ...defaults, ...row.settings, approval:"manual" },
       jobs: jobs.map(j=>ownerRow(j,channel)),
       events,
       history: history.reverse(),
@@ -28,7 +28,18 @@ export async function GET() {
     { headers: { "Cache-Control": "private, no-store" } },
   );
 }
+const rule=z.strictObject({
+  mode:z.enum(["draft","manual","semi","auto"]),
+  day:z.enum(["None","Mon","Tue","Wed","Thu","Fri","Sat","Sun"]),
+  time:z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/),
+  zone:z.string().min(1).max(80).refine(zone=>{
+    try { new Intl.DateTimeFormat("en",{timeZone:zone}); return true; } catch { return false; }
+  })
+});
 const change = z.union([
+  z.strictObject({kind:z.literal("publishing-preferences"),ack:z.literal("plan-only"),
+    revision:z.number().int().min(0).max(2147483646),
+    rules:z.strictObject({YouTube:rule,Facebook:rule,Instagram:rule,TikTok:rule})}),
   z.strictObject({kind:z.literal("request-owner-film"),id:z.uuid(),revision:z.string().regex(/^[a-f0-9]{64}$/)}),
   z.strictObject({kind:z.literal("research-film"),researchId:z.uuid(),choice:z.number().int().min(1).max(3),revision:z.string().regex(/^[a-f0-9]{64}$/)}),
   z.object({
@@ -39,7 +50,7 @@ const change = z.union([
       revenueGBP: z.number().min(0).max(1e9).optional(),
       eligibleHours: z.number().min(0).max(1e9).optional(),
       paused: z.boolean(),
-      approval: z.enum(["automatic", "manual"]),
+      approval: z.literal("manual"),
       frequency: z.enum(["both", "Tuesday", "Friday"]),
       duration: z.number().int().min(8).max(15),
       narrator: z.enum(["bf_emma", "bf_isabella", "bm_george"]),
@@ -50,11 +61,6 @@ const change = z.union([
   z.object({
     kind: z.enum(["idea", "create", "research"]),
     payload: z.string().trim().min(4).max(200),
-    id: z.uuid(),
-  }),
-  z.object({
-    kind: z.literal("approve"),
-    payload: z.string().regex(/^[\w-]{11}$/),
     id: z.uuid(),
   }),
   z.object({ kind: z.literal("retry"), payload: z.uuid(), id: z.uuid() }),
@@ -100,8 +106,15 @@ export async function POST(r: Request) {
         return Response.json({message:"Private brief already saved. No duplicate created."});
       }
       msg="Private brief saved for review · "+story.brief.title+". No render or publication queued.";
+    } else if (x.kind === "publishing-preferences") {
+      const saved=await db.query(
+        `update studio_channel set settings=jsonb_set(coalesce(settings,'{}'::jsonb),'{publishing}',$1::jsonb)
+         where id=$2 and coalesce((settings#>>'{publishing,revision}')::int,0)=$3`,
+        [{revision:x.revision+1,rules:x.rules},channel,x.revision]);
+      if(!saved.rowCount) return Response.json({error:"Preferences changed. Refresh before editing."},{status:409});
+      msg="Publishing preferences saved · revision "+(x.revision+1)+" · sending disabled";
     } else if (x.kind === "settings") {
-      await db.query("update studio_channel set settings=$1 where id=$2", [
+      await db.query("update studio_channel set settings=(coalesce(settings,'{}'::jsonb) - array['costGBP','revenueGBP','eligibleHours','rateGBP']) || $1::jsonb where id=$2", [
         x.settings,
         channel,
       ]);
@@ -118,23 +131,10 @@ export async function POST(r: Request) {
             [channel, payload],
           )
         ).rows[0];
-        if (!prev || !["create","research","idea","approve"].includes(prev.kind)) return deny();
+        if (!prev || !["create","research","idea"].includes(prev.kind)) return deny();
         kind = prev.kind;
         payload = prev.payload;
       }
-      if (
-        kind === "approve" &&
-        !(
-          await db.query(
-            "select 1 from studio_channel where id=$1 and snapshot->'videos' @> $2::jsonb",
-            [
-              channel,
-              JSON.stringify([{ video: payload, visibility: "private" }]),
-            ],
-          )
-        ).rowCount
-      )
-        return deny();
       const add = await db.query(
         `insert into studio_jobs(id,channel,kind,payload,status) select $1,$2,$3,$4,$5 where not exists (select 1 from studio_jobs where channel=$2 and kind=$3 and payload=$4 and status in ('queued','received','running','saved')) on conflict do nothing`,
         [x.id, channel, kind, payload, kind === "idea" ? "saved" : "queued"],

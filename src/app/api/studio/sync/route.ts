@@ -50,7 +50,7 @@ export async function POST(r: Request) {
     const {
       rows: [{ settings }],
     } = await db.query(
-      "update studio_channel set seen=now(),snapshot=coalesce($2,snapshot) where id=$1 returning settings",
+      "update studio_channel set seen=now(),snapshot=coalesce($2,snapshot) where id=$1 returning settings-'publishing' as settings",
       [channel, snapshot],
     );
     if (snapshot) {
@@ -70,7 +70,7 @@ export async function POST(r: Request) {
     }
     for (const a of acks) {
       const change = await db.query(
-        "update studio_jobs set status=$2,message=$3,updated=now() where id=$1 and channel=$4 and status in ('queued','received','running') and (status,message) is distinct from ($2,$3) returning kind",
+        "update studio_jobs set status=$2,message=$3,updated=now() where id=$1 and channel=$4 and kind in ('create','research','idea') and status in ('queued','received','running') and (status,message) is distinct from ($2,$3) returning kind",
         [a.id, a.status, a.message, channel],
       );
       if (change.rowCount)
@@ -84,16 +84,16 @@ export async function POST(r: Request) {
       collect
         ? `select
              (select coalesce(json_agg(j), '[]'::json) from (
-               select id,kind,payload from studio_jobs where channel=$1 and status='queued' order by created limit 25
+               select id,kind,payload from studio_jobs where channel=$1 and status='queued' and kind in ('create','research','idea') order by created limit 25
              ) j) as jobs,
              array(select job::text from creator_film where state='queued' order by requested limit 5) as signals`
-        : "select id,kind,payload from studio_jobs where channel=$1 and status='queued' order by created limit 25",
+        : "select id,kind,payload from studio_jobs where channel=$1 and status='queued' and kind in ('create','research','idea') order by created limit 25",
       [channel],
     );
     await db.query("COMMIT");
     const jobs = collect ? result.rows[0].jobs : result.rows;
     return Response.json({
-      settings: { ...defaults, ...settings }, jobs,
+      settings: { ...defaults, ...settings, approval:"manual" }, jobs,
       ...(collect ? {filmSignals:result.rows[0].signals} : {})
     });
   } catch (e) {

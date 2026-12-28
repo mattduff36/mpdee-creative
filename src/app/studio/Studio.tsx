@@ -1,5 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
+import { PublishingSettings, type Preferences } from "../Publishing";
 import Link from "next/link";
 import { useState, useEffect, useCallback } from "react";
 import {
@@ -82,6 +83,7 @@ export type Snapshot = {
 type State = {
   snapshot: Snapshot | null;
   settings: Settings;
+  publishing?: Preferences;
   seen: string;
   jobs: {
     stories?:Story[];
@@ -447,19 +449,7 @@ export default function Studio({
                     YouTube Studio ↗
                   </a>
                   {v.visibility === "private" && (
-                    <button
-                      disabled={busy}
-                      onClick={() => {
-                        if (
-                          confirm(
-                            "Approve this specific cut for release after final checks?",
-                          )
-                        )
-                          action("approve", v.video);
-                      }}
-                    >
-                      Approve for review and release
-                    </button>
+                    <span>Private · release disabled</span>
                   )}
                 </div>
                 <div className="stats">
@@ -543,7 +533,7 @@ export default function Studio({
                         actions={j.stories?.map(story=><StoryChoice key={story.revision} story={story} busy={busy}
                           saved={data.jobs.some(job=>job.draft?.revision===story.revision)}
                           submit={body=>post("studio",body)}/>)} /> : j.draft ? <PrivateFilm reason={j.message} story={j.draft} id={j.id} status={j.status} paused={data.settings.paused} busy={busy} submit={body=>post("studio",body)}/> : <p>{j.message}</p>}
-                      {j.kind === "research-film" ? null : j.status === "failed" ? (
+                      {j.kind === "research-film" || j.kind === "approve" ? null : j.status === "failed" ? (
                         <button
                           disabled={busy}
                           onClick={() => action("retry", j.id)}
@@ -669,7 +659,8 @@ export default function Studio({
             {page === 4 && (
               <>
                 <section>
-                  <h2>Automation</h2>
+                  <PublishingSettings key={data.publishing?.revision ?? 0} saved={data.publishing} busy={busy} submit={body=>post("studio",body)} />
+                  <h2>Production</h2>
                   <p>@MPDEEStudio · MPDEE-SERVER · 09:00 UK</p>
                   <p>
                     Latest release {when(vs.at(-1)?.publishedAt)} · Next cycle{" "}
@@ -683,7 +674,7 @@ export default function Studio({
                         {
                           [
                             "Production days",
-                            "Approval before release",
+                            "Release hold",
                             "British narrator",
                             "Target minutes",
                           ][i]
@@ -702,7 +693,7 @@ export default function Studio({
                         >
                           {[
                             ["both", "Tuesday", "Friday"],
-                            ["automatic", "manual"],
+                            ["manual"],
                             ["bf_emma", "bf_isabella", "bm_george"],
                             ["8", "9", "10", "11", "12", "13", "14", "15"],
                           ][i].map((x) => (
@@ -712,7 +703,7 @@ export default function Studio({
                                 : x === "automatic"
                                   ? "Codex review"
                                   : x === "manual"
-                                    ? "Owner approval"
+                                    ? "Publishing disabled"
                                     : x.replace(/^b[fm]_/, "")}
                             </option>
                           ))}
@@ -731,7 +722,7 @@ export default function Studio({
                       />
                       {
                         [
-                          "Pause production and releases",
+                          "Pause production",
                           "Telegram production updates",
                           "Email production updates",
                         ][i]

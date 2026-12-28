@@ -51,6 +51,11 @@ const schedule = z.discriminatedUnion('action', [
               service: z.enum(['facebook', 'instagram', 'youtube', 'tiktok']),
               channel: id.nullable(),
               name: z.string().max(220),
+              rule: z.strictObject({
+                mode: z.enum(['draft','manual','semi','auto']),
+                override: z.enum(['draft','manual','semi']).optional(),
+              }).refine(r => !r.override || ['draft','manual','semi','auto'].indexOf(r.override)
+                < ['draft','manual','semi','auto'].indexOf(r.mode)).optional(),
               text: z.string().trim().min(1).max(600),
             })
             .strict(),
@@ -98,6 +103,7 @@ export function distribution(db: Pool, secret: string, request: typeof fetch = f
     if (url.origin !== 'https://mpdee-creative.co.uk')
       return reply({ reason: 'Production only' }, 403);
     const op = r.headers.get('x-action');
+    if (!callback && (!op || !['connect','disconnect','status','calendar','draft'].includes(op))) return reply({}, 400);
     const ids = [actor, sid],
       aad = JSON.stringify(ids);
     const disconnect = () =>
@@ -320,7 +326,7 @@ export function distribution(db: Pool, secret: string, request: typeof fetch = f
               JSON.stringify([
                 actor,
                 p.project,
-                p.utc,
+                p.utc, p.revision, p.local, p.zone,
                 payload.org,
                 [...p.targets].sort((a, b) => a.service.localeCompare(b.service)),
                 payload.title,

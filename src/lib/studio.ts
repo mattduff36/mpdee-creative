@@ -112,7 +112,7 @@ export const deny = () =>
   Response.json({ error: "Access denied" }, { status: 403 });
 export const defaults = {
   paused: false,
-  approval: "automatic",
+  approval: "manual",
   frequency: "both",
   duration: 11,
   narrator: "bf_emma",
