@@ -542,7 +542,7 @@ export default function Studio({
                       {j.kind === "research" && j.status === "completed" ? <ResearchResult message={j.message}
                         actions={j.stories?.map(story=><StoryChoice key={story.revision} story={story} busy={busy}
                           saved={data.jobs.some(job=>job.draft?.revision===story.revision)}
-                          submit={body=>post("studio",body)}/>)} /> : j.draft ? <PrivateFilm story={j.draft} id={j.id} status={j.status} paused={data.settings.paused} busy={busy} submit={body=>post("studio",body)}/> : <p>{j.message}</p>}
+                          submit={body=>post("studio",body)}/>)} /> : j.draft ? <PrivateFilm reason={j.message} story={j.draft} id={j.id} status={j.status} paused={data.settings.paused} busy={busy} submit={body=>post("studio",body)}/> : <p>{j.message}</p>}
                       {j.kind === "research-film" ? null : j.status === "failed" ? (
                         <button
                           disabled={busy}

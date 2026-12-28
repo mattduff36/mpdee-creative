@@ -8,6 +8,7 @@ const binding={id:z.uuid(),revision:z.string().regex(/^[a-f0-9]{64}$/)};
 const request=z.union([
   z.strictObject({action:z.literal("attach"),packet}),
   z.strictObject({action:z.literal("list")}),
+  z.strictObject({action:z.literal("explain"),...binding,reason:z.enum(["no-match","no-new-shots","editorial","technical","accounting"])}),
   z.strictObject({action:z.enum(["claim","verify","hold","qc"]),...binding}),
 ]);
 const ok=(x:object)=>Response.json({ownerVersion:1,...x},{headers:{"Cache-Control":"private, no-store"}});
@@ -54,6 +55,13 @@ export async function operate(raw:unknown){
   }
   if(channelRow.settings.paused && op.action!=="hold")return deny();
   const match=await bound(db,op.id,op.revision);
+  if(op.action==="explain"){
+    if(!match || match.row.status!=="private-held" || (match.row.message && match.row.message!==op.reason))return deny();
+    if(!match.row.message)
+      await db.query("update studio_jobs set message=$1 where channel=$2 and id=$3 and status='private-held'",[op.reason,channel,op.id]);
+    await db.query("COMMIT");
+    return ok({explained:true});
+  }
   if(!match || match.row.status!==(op.action==="claim"?"private-requested":"private-working"))return deny();
   if(op.action==="verify")return ok({verified:true,story:match.story});
   const state=op.action==="claim"?"private-working":op.action==="qc"?"private-qc":"private-held";

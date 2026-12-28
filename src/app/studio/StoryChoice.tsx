@@ -36,14 +36,21 @@ export function StoryChoice({story:s,busy,saved,submit}:{story:Story;busy:boolea
     </>}
   </div>;
 }
-export function PrivateFilm({story:s,id,status,paused,busy,submit}:{story:Story;id:string;status:string;paused:boolean;busy:boolean;submit:(body:object)=>Promise<void>}) {
+export function PrivateFilm({story:s,id,status,reason,paused,busy,submit}:{reason?:string;story:Story;id:string;status:string;paused:boolean;busy:boolean;submit:(body:object)=>Promise<void>}) {
   const [confirm,show]=useState(false);
   const lock=useRef(false);
   const label=s.brief.title;
+  const reasons=new Map([
+    ["no-match","Footage held. The clips did not establish the subject reliably. Review a new source before another attempt."],
+    ["no-new-shots","Footage held. A second search produced no new clips. A different source is needed."],
+    ["editorial","The story or shot review did not pass. The operator must check the evidence."],
+    ["technical","The export or media checks did not pass. No film has been released."],
+    ["accounting","Production stopped for a cost check. Do not resubmit while charges are being reconciled."],
+  ]);
   const states:Record<string,string>={
     "private-requested":"Requested. Waiting for the owner operator. No render confirmed.",
     "private-working":"Claimed by the operator. Production and quality checks are pending.",
-    "private-held":"Held for review. Check the operator receipt before taking further action.",
+    "private-held":reasons.get(reason??"")??"Held for review. Check the operator receipt before taking further action.",
     "private-qc":"Technical checks passed. Independent editorial and rights review still required.",
   };
   return <div><strong>{s.hook}</strong><Beats story={s}/>
