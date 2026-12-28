@@ -1,3 +1,4 @@
+import {operate} from "../privateDesk";
 import { channel, defaults, deny, pool } from "@/lib/studio";
 import { timingSafeEqual } from "crypto";
 import { z } from "zod";
@@ -36,7 +37,10 @@ export async function POST(r: Request) {
   const a = Buffer.from(r.headers.get("authorization") || ""),
     b = Buffer.from("Bearer " + secret);
   if (!secret || a.length !== b.length || !timingSafeEqual(a, b)) return deny();
-  const body = input.safeParse(await r.json().catch(() => null));
+  const raw=await r.json().catch(()=>null);
+  if(raw && typeof raw==="object" && "owner" in raw)
+    return Object.keys(raw).length===1 ? operate(raw.owner) : deny();
+  const body = input.safeParse(raw);
   if (!body.success)
     return Response.json({ error: "Invalid snapshot" }, { status: 400 });
   const { snapshot, acks } = body.data;

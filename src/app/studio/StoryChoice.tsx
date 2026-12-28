@@ -6,7 +6,7 @@ import {save} from "./OwnerLab";
 function Beats({story:s}:{story:Story}) {
   return <>
     {s.arc.map((line,i)=><p key={i}><strong>{["Setup","Development","Ending"][i]}</strong> {line}</p>)}
-    <a href={s.brief.source} target="_blank" rel="noopener noreferrer" style={{textDecoration:"underline",display:"inline-block",paddingBlock:12}}>TfL archive · {s.pages==="1"?"page":"pages"} {s.pages} ↗</a>
+    <a href={s.brief.source} target="_blank" rel="noopener noreferrer" style={{textDecoration:"underline",display:"inline-block",paddingBlock:12}}>{s.checkedOn ? new URL(s.brief.source).hostname+" · "+s.pages+" · reviewed "+s.checkedOn : "TfL archive · "+(s.pages==="1"?"page ":"pages ")+s.pages} ↗</a>
   </>;
 }
 
@@ -24,7 +24,7 @@ export function StoryChoice({story:s,busy,saved,submit}:{story:Story;busy:boolea
     {open && <section aria-label={"Private video for "+title} style={{paddingInlineStart:10,borderLeft:"3px solid var(--edge)"}}>
       <h4>{title} · private review</h4>
       <Beats story={s}/>
-      <p>Save this brief to Production, then download it for workstation review. Rendering needs separate owner approval and available budget. Nothing posts automatically.</p>
+      <p>Save this brief, then request private production from the saved card. The operator checks sources, rights and budget before rendering. Nothing posts automatically.</p>
       <button type="button" disabled={busy} className="primary" onClick={async()=>{
         if(lock.current)return;
         lock.current=true;
@@ -36,9 +36,32 @@ export function StoryChoice({story:s,busy,saved,submit}:{story:Story;busy:boolea
     </>}
   </div>;
 }
-export function PrivateFilm({story:s}:{story:Story}) {
+export function PrivateFilm({story:s,id,status,paused,busy,submit}:{story:Story;id:string;status:string;paused:boolean;busy:boolean;submit:(body:object)=>Promise<void>}) {
+  const [confirm,show]=useState(false);
+  const lock=useRef(false);
+  const label=s.brief.title;
+  const states:Record<string,string>={
+    "private-requested":"Requested. Waiting for the owner operator. No render confirmed.",
+    "private-working":"Claimed by the operator. Production and quality checks are pending.",
+    "private-held":"Held for review. Check the operator receipt before taking further action.",
+    "private-qc":"Technical checks passed. Independent editorial and rights review still required.",
+  };
   return <div><strong>{s.hook}</strong><Beats story={s}/>
-    <p>Awaiting workstation review. Check source, footage rights and budget before rendering. Private only.</p>
+    {status==="private-review"?<>
+      <p>Private owner workflow. Up to US$0.30 per film from existing credits. Includes any correction. No automatic publication.</p>
+      {paused?<p>Production is paused.</p>:!confirm?
+        <button type="button" onClick={()=>show(true)}>Request private production for {label}</button>:
+        <div>
+          <p>Send {label} to the supervised production team? A failed check can still use credits. You cannot recall a submitted request here.</p>
+          <button className="primary" type="button" disabled={busy} onClick={async()=>{
+            if(lock.current)return;
+            lock.current=true;
+            try {await submit({kind:"request-owner-film",id,revision:s.revision});}
+            finally {lock.current=false;show(false);}
+          }}>Confirm private request for {label}</button>
+          <button type="button" disabled={busy} onClick={()=>show(false)}>Cancel request</button>
+        </div>}
+    </>:<p role="status">{states[status] || "Check private status before continuing."}</p>}
     <button type="button" onClick={()=>save("owner-"+s.brief.title.toLowerCase().replace(/ /g,"-"),s.brief)}>Download private brief for {s.brief.title}</button>
   </div>;
 }

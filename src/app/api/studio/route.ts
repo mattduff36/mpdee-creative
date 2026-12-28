@@ -1,4 +1,6 @@
 import { session, pool, channel, defaults, origin, deny } from "@/lib/studio";
+import {bound} from "./privateDesk";
+import {withCards} from "./cards";
 import {options,privateDraft,ownerRow} from "./research";
 import { z } from "zod";
 export const preferredRegion = "lhr1";
@@ -8,7 +10,7 @@ export async function GET() {
   const [[row], jobs, events, history] = await Promise.all([
     q("select snapshot,settings,seen from studio_channel where id=$1"),
     q(
-      "select * from studio_jobs where channel=$1 order by created desc limit 100",
+      withCards+" order by j.created desc limit 100",
     ),
     q("select * from studio_events where channel=$1 order by at desc limit 40"),
     q(
@@ -27,6 +29,7 @@ export async function GET() {
   );
 }
 const change = z.union([
+  z.strictObject({kind:z.literal("request-owner-film"),id:z.uuid(),revision:z.string().regex(/^[a-f0-9]{64}$/)}),
   z.strictObject({kind:z.literal("research-film"),researchId:z.uuid(),choice:z.number().int().min(1).max(3),revision:z.string().regex(/^[a-f0-9]{64}$/)}),
   z.object({
     kind: z.literal("settings"),
@@ -77,8 +80,14 @@ export async function POST(r: Request) {
       channel,
     ]);
     let msg = "Production preferences saved";
-    if (x.kind === "research-film") {
-      const row=(await db.query("select id,kind,payload,status,message from studio_jobs where channel=$1 and id=$2 for update",[channel,x.researchId])).rows[0];
+    if(x.kind==="request-owner-film"){
+      const match=await bound(db,x.id,x.revision);
+      if(!match || match.row.status!=="private-review")return deny();
+      const changed=await db.query("update studio_jobs set status='private-requested',updated=now() where id=$1 and channel=$2 and status='private-review' and exists(select 1 from studio_channel where id=$2 and coalesce(settings->>'paused','false')='false')",[x.id,channel]);
+      if(!changed.rowCount)return deny();
+      msg="Requested private production for "+match.story.brief.title+". Awaiting operator checks.";
+    } else if (x.kind === "research-film") {
+      const row=(await db.query(withCards+" and j.id=$2 for update of j",[channel,x.researchId])).rows[0];
       const story=row && options(row)?.[x.choice-1];
       if (!story || story.revision!==x.revision) return deny();
       const draft=privateDraft(channel,story);
@@ -109,7 +118,7 @@ export async function POST(r: Request) {
             [channel, payload],
           )
         ).rows[0];
-        if (!prev || prev.kind==="research-film") return deny();
+        if (!prev || !["create","research","idea","approve"].includes(prev.kind)) return deny();
         kind = prev.kind;
         payload = prev.payload;
       }

@@ -1,3 +1,4 @@
+import {readCards} from "./cards";
 import {createHash} from "node:crypto";
 
 // Reviewed material stays on the server until the owner opens a matching result.
@@ -26,10 +27,11 @@ const stories = [
    direction:"Contrast closure and sale. Reveal the buyer last."}
 ];
 
-type Row = {kind:string; status:string; message:string; id:string; payload:string};
+type Row = {cards?:string;kind:string; status:string; message:string; id:string; payload:string};
 const sha = (v:string)=>createHash("sha256").update(v).digest("hex");
 export function options(row:Row) {
-  if(row.kind!=="research" || row.status!=="completed" || row.message!==original) return undefined;
+  if(row.kind!=="research" || row.status!=="completed") return undefined;
+  if(row.message!==original)return readCards(row);
   return reviewed(row.id);
 }
 function reviewed(id:string){
@@ -40,7 +42,7 @@ function reviewed(id:string){
     return {researchId:id,choice,revision,brief,hook,arc,pages};
   });
 }
-export type Story=NonNullable<ReturnType<typeof options>>[number];
+export type Story=ReturnType<typeof reviewed>[number] & {checkedOn?:string};
 export function privateDraft(channel:string, story:Story){
   // Stable across retries and repeated research jobs for the same approved brief.
   const h=sha(JSON.stringify(["owner-film",channel,story.brief]));
@@ -51,9 +53,9 @@ export function ownerRow(row:Row,channel:string): Row & {draft?:Story; stories?:
   if(row.kind!=="research-film") return {...row,stories:options(row)};
   try {
     const story:Story=JSON.parse(row.payload);
-    const expected=reviewed(story.researchId)[story.choice-1];
+    const expected=story.checkedOn ? story : reviewed(story.researchId)[story.choice-1];
     const saved=privateDraft(channel,expected);
-    if(row.status==="private-review" && saved.id===row.id && saved.payload===row.payload)
+    if(/^private-(review|requested|working|held|qc)$/.test(row.status) && saved.id===row.id && saved.payload===row.payload)
       return {...row,payload:expected.brief.title,draft:expected};
   } catch { /* Unrecognised records must never be sent into the generic queue. */ }
   return {...row,payload:"Private brief held for review"};
