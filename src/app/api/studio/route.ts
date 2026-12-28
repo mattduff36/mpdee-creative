@@ -1,4 +1,5 @@
 import { session, pool, channel, defaults, origin, deny } from "@/lib/studio";
+import {options,privateDraft,ownerRow} from "./research";
 import { z } from "zod";
 export const preferredRegion = "lhr1";
 export async function GET() {
@@ -18,7 +19,7 @@ export async function GET() {
     {
       ...row,
       settings: { ...defaults, ...row.settings },
-      jobs,
+      jobs: jobs.map(j=>ownerRow(j,channel)),
       events,
       history: history.reverse(),
     },
@@ -26,6 +27,7 @@ export async function GET() {
   );
 }
 const change = z.union([
+  z.strictObject({kind:z.literal("research-film"),researchId:z.uuid(),choice:z.number().int().min(1).max(3),revision:z.string().regex(/^[a-f0-9]{64}$/)}),
   z.object({
     kind: z.literal("settings"),
     settings: z.strictObject({
@@ -75,7 +77,21 @@ export async function POST(r: Request) {
       channel,
     ]);
     let msg = "Production preferences saved";
-    if (x.kind === "settings") {
+    if (x.kind === "research-film") {
+      const row=(await db.query("select id,kind,payload,status,message from studio_jobs where channel=$1 and id=$2 for update",[channel,x.researchId])).rows[0];
+      const story=row && options(row)?.[x.choice-1];
+      if (!story || story.revision!==x.revision) return deny();
+      const draft=privateDraft(channel,story);
+      const added=await db.query(
+        "insert into studio_jobs(id,channel,kind,payload,status) values($1,$2,'research-film',$3,'private-review') on conflict do nothing",
+        [draft.id,channel,draft.payload]);
+      if (!added.rowCount) {
+        const prior=(await db.query("select * from studio_jobs where id=$1 and channel=$2",[draft.id,channel])).rows[0];
+        if(!prior || !ownerRow(prior,channel).draft || prior.status!=="private-review") return deny();
+        return Response.json({message:"Private brief already saved. No duplicate created."});
+      }
+      msg="Private brief saved for review · "+story.brief.title+". No render or publication queued.";
+    } else if (x.kind === "settings") {
       await db.query("update studio_channel set settings=$1 where id=$2", [
         x.settings,
         channel,
@@ -93,7 +109,7 @@ export async function POST(r: Request) {
             [channel, payload],
           )
         ).rows[0];
-        if (!prev) return deny();
+        if (!prev || prev.kind==="research-film") return deny();
         kind = prev.kind;
         payload = prev.payload;
       }

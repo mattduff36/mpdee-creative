@@ -14,7 +14,7 @@ function citation(text: string): ReactNode {
     aria-label={"Read source on " + url.hostname + " (opens in new tab)"}>{url.hostname} {"\u2197"}</a></>;
 }
 
-export default function ResearchResult({message}: {message: string}) {
+export default function ResearchResult({message, actions}: {message: string; actions?: ReactNode[]}) {
   const match = /(?:^|\s)1\.\s+(.+?)\s+2\.\s+(.+?)\s+3\.\s+(.+)$/.exec(message.replace(/[\r\n]/g,' '));
   if (!match || /(?:^|\s)4\.\s/.test(match[3])) return <p style={{overflowWrap:"anywhere"}}>{citation(message)}</p>;
   const prefix = message.slice(0,match.index).trim();
@@ -23,7 +23,7 @@ export default function ResearchResult({message}: {message: string}) {
   return <div style={{overflowWrap:"anywhere",lineHeight:1.55}}>
     {prefix && <p>{prefix}</p>}
     <ol aria-label="Research ideas" style={{listStyle:"decimal",paddingInlineStart:"1.5rem"}}>
-      {points.map((point,index) => <li key={index} style={{marginBlock:"0.55rem"}}>{citation(point)}</li>)}
+      {points.map((point,index) => <li key={index} style={{marginBlock:"0.55rem"}}>{citation(point)}{actions?.[index]}</li>)}
     </ol>
     {source && <p>{citation(source[1])}</p>}
   </div>;

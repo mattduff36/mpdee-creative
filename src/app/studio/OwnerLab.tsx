@@ -9,7 +9,7 @@ import {
   direction, ages, metrics, exact, changeNote, restoreNotes,
 } from "./ownerStudy";
 import type { Snapshot } from "./Studio";
-function save(name: string, data: unknown) {
+export function save(name: string, data: unknown) {
   const url = URL.createObjectURL(
     new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
   );

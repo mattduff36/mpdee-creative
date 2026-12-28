@@ -22,6 +22,8 @@ import {
 } from "lucide-react";
 import OwnerLab from "./OwnerLab";
 import Overview from "./Overview";
+import {StoryChoice,PrivateFilm} from "./StoryChoice";
+import type {Story} from "../api/studio/research";
 import ResearchResult from "./ResearchResult";
 import Commerce from "./Commerce";
 export type Video = {
@@ -82,6 +84,8 @@ type State = {
   settings: Settings;
   seen: string;
   jobs: {
+    stories?:Story[];
+    draft?:Story;
     id: string;
     kind: string;
     payload: string;
@@ -535,8 +539,11 @@ export default function Studio({
                         {when(j.updated)} · {j.kind} · {j.status}
                       </small>
                       <h3>{j.payload}</h3>
-                      {j.kind === "research" && j.status === "completed" ? <ResearchResult message={j.message} /> : <p>{j.message}</p>}
-                      {j.status === "failed" ? (
+                      {j.kind === "research" && j.status === "completed" ? <ResearchResult message={j.message}
+                        actions={j.stories?.map(story=><StoryChoice key={story.revision} story={story} busy={busy}
+                          saved={data.jobs.some(job=>job.draft?.revision===story.revision)}
+                          submit={body=>post("studio",body)}/>)} /> : j.draft ? <PrivateFilm story={j.draft}/> : <p>{j.message}</p>}
+                      {j.kind === "research-film" ? null : j.status === "failed" ? (
                         <button
                           disabled={busy}
                           onClick={() => action("retry", j.id)}
