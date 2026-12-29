@@ -70,7 +70,7 @@ export async function POST(r: Request) {
     }
     for (const a of acks) {
       const change = await db.query(
-        "update studio_jobs set status=$2,message=$3,updated=now() where id=$1 and channel=$4 and kind in ('create','research','idea') and status in ('queued','received','running') and (status,message) is distinct from ($2,$3) returning kind",
+        "update studio_jobs set status=$2,message=$3,updated=now() where id=$1 and channel=$4 and kind in ('create','research','idea') and status in ('queued','received','running') and not exists (select 1 from studio_jobs e where e.channel=$4 and e.kind='research-evidence' and e.message=studio_jobs.id::text and e.status='reserved') and (status,message) is distinct from ($2,$3) returning kind",
         [a.id, a.status, a.message, channel],
       );
       if (change.rowCount)

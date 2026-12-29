@@ -5,7 +5,11 @@ import {hash,packet,withCards,readCards} from "./cards";
 import {options,privateDraft} from "./research";
 
 const binding={id:z.uuid(),revision:z.string().regex(/^[a-f0-9]{64}$/)};
+const review=z.strictObject({action:z.literal("reserveResearch"),
+ id:z.uuid(),payloadHash:z.string().regex(/^[a-f0-9]{64}$/),claim:z.uuid(),
+ message:z.string().min(1).max(300),packet});
 const request=z.union([
+  review, review.extend({action:z.literal("finishResearch")}),
   z.strictObject({action:z.literal("researchReceipt"),id:z.uuid(),payloadHash:z.string().regex(/^[0-9a-f]{64}$/)}),
   z.strictObject({action:z.literal("attach"),packet}),
   z.strictObject({action:z.literal("list")}),
@@ -53,6 +57,30 @@ export async function operate(raw:unknown){
   await db.query("BEGIN");
   const channelRow=(await db.query("select settings from studio_channel where id=$1 for update",[channel])).rows[0];
   if(!channelRow)return deny();
+  if(op.action==="reserveResearch" || op.action==="finishResearch"){
+   const p=op.packet, start=op.action==="reserveResearch";
+   if(channelRow.settings.paused!==false || p.researchId!==op.id ||
+      p.answerHash!==hash(op.message) || p.checkedOn!==new Date().toISOString().slice(0,10) ||
+      !/^1[.] .+? 2[.] .+? 3[.] .+$/.test(op.message) || / 4[.] /.test(op.message))return deny();
+   const row=(await db.query("select * from studio_jobs where channel=$1 and id=$2 and kind='research' for update",[channel,op.id])).rows[0];
+   if(!row || row.status!==(start?"received":"running") || hash(row.payload)!==op.payloadHash)return deny();
+   const evidence=await db.query("select id,status,payload from studio_jobs where channel=$1 and kind='research-evidence' and message=$2 for update",[channel,op.id]);
+   const seal=hash(JSON.stringify([op.claim,op.payloadHash,p]));
+   if(start){
+     if(evidence.rows.length || (await db.query("select 1 from studio_jobs where channel=$1 and kind in ('research','create') and (status='running' or (status in ('queued','received') and (created,id)<(select created,id from studio_jobs where id=$2 and channel=$1))) limit 1",[channel,op.id])).rows.length)return deny();
+     await db.query("insert into studio_jobs(id,channel,kind,payload,status,message) values($1,$2,'research-evidence',$3,'reserved',$4)",[randomUUID(),channel,seal,op.id]);
+   }else{
+     const e=evidence.rows[0];
+     if(evidence.rows.length!==1 || e.status!=="reserved" || e.payload!==seal ||
+       options({...row,status:"completed",message:op.message}))return deny();
+     await db.query("update studio_jobs set payload=$1,status='sealed',updated=now() where channel=$2 and id=$3",[JSON.stringify(p),channel,e.id]);
+   }
+   const status=start?"running":"completed", message=start?"Checking independently reviewed sources":op.message;
+   await db.query("update studio_jobs set status=$1,message=$2,updated=now() where channel=$3 and id=$4",[status,message,channel,op.id]);
+   await db.query("insert into studio_events(channel,message) values ($1,$2)",[channel,"research · "+status+" · "+message]);
+   await db.query("COMMIT");
+   return ok({status});
+  }
   if(op.action==="attach"){
    const p=op.packet;
    const row=(await db.query(withCards+" and j.id=$2 for update of j",[channel,p.researchId])).rows[0];
