@@ -41,7 +41,7 @@ const change = z.union([
     revision:z.number().int().min(0).max(2147483646),
     rules:z.strictObject({YouTube:rule,Facebook:rule,Instagram:rule,TikTok:rule})}),
   z.strictObject({kind:z.literal("request-owner-film"),id:z.uuid(),revision:z.string().regex(/^[a-f0-9]{64}$/)}),
-  z.strictObject({kind:z.literal("research-film"),researchId:z.uuid(),choice:z.number().int().min(1).max(3),revision:z.string().regex(/^[a-f0-9]{64}$/)}),
+  z.strictObject({kind:z.literal("research-film"),researchId:z.uuid(),choice:z.number().int().min(1).max(5),revision:z.string().regex(/^[a-f0-9]{64}$/)}),
   z.object({
     kind: z.literal("settings"),
     settings: z.strictObject({
@@ -59,7 +59,10 @@ const change = z.union([
     }),
   }),
   z.object({
-    kind: z.enum(["idea", "create", "research"]),
+    kind: z.literal("research"), payload:z.string().trim().min(4).max(500), id:z.uuid(),
+  }),
+  z.object({
+    kind: z.enum(["idea", "create"]),
     payload: z.string().trim().min(4).max(200),
     id: z.uuid(),
   }),

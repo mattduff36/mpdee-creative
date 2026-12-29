@@ -42,7 +42,7 @@ function reviewed(id:string){
     return {researchId:id,choice,revision,brief,hook,arc,pages};
   });
 }
-export type Story=ReturnType<typeof reviewed>[number] & {checkedOn?:string};
+export type Story=ReturnType<typeof reviewed>[number] & {checkedOn?:string;rationale?:string};
 export function privateDraft(channel:string, story:Story){
   // Stable across retries and repeated research jobs for the same approved brief.
   const h=sha(JSON.stringify(["owner-film",channel,story.brief]));

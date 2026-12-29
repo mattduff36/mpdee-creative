@@ -15,11 +15,18 @@ function citation(text: string): ReactNode {
 }
 
 export default function ResearchResult({message, actions}: {message: string; actions?: ReactNode[]}) {
+  const ranked=message.replace(/^research · completed · /,"").split(" | ");
+  if ((actions || message.startsWith("research · completed · ")) && ranked.length===(actions?.length??ranked.length) &&
+      ranked.length>=1 && ranked.length<=5 && ranked.every(s=>/^[A-Za-z][A-Za-z ,.'?-]{5,47}$/.test(s)))
+    return <ol aria-label="Ranked research ideas" style={{paddingInlineStart:"1.5rem",overflowWrap:"anywhere"}}>
+      {ranked.map((s,i)=><li key={i} style={{marginBlock:16}}><b>{s}</b>{actions?.[i]}</li>)}
+    </ol>;
   const match = /(?:^|\s)1\.\s+(.+?)\s+2\.\s+(.+?)\s+3\.\s+(.+)$/.exec(message.replace(/[\r\n]/g,' '));
   if (!match || /(?:^|\s)4\.\s/.test(match[3])) return <p style={{overflowWrap:"anywhere"}}>{citation(message)}</p>;
   const prefix = message.slice(0,match.index).trim();
   const source = /\s+([A-Za-z][\w -]{0,28}\s+p\.?\s*\d+\s+https:\/\/\S+)\s*$/.exec(match[3]);
-  const points = [match[1],match[2],source ? match[3].slice(0,source.index) : match[3]];
+  const oldGuide=" https://historicengland.org.uk/content/docs/education/explorer/street-spotters-guide-a4-colour-pdf/";
+  const points = [match[1],match[2],source ? match[3].slice(0,source.index) : match[3].endsWith(oldGuide)?match[3].slice(0,-oldGuide.length):match[3]];
   return <div style={{overflowWrap:"anywhere",lineHeight:1.55}}>
     {prefix && <p>{prefix}</p>}
     <ol aria-label="Research ideas" style={{listStyle:"decimal",paddingInlineStart:"1.5rem"}}>

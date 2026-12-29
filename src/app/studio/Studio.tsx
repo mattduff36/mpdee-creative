@@ -481,21 +481,22 @@ export default function Studio({
                   <h2>New episode</h2>
                   <p>
                     Save a topic, request research or queue a production brief.
-                    Codex checks each request on MPDEE-SERVER. Publishing
+                    The owner operator checks each request on MPDEE-SERVER. Publishing
                     requires review.
                   </p>
-                  <input
+                  <textarea rows={4} style={{width:"100%",font:"inherit",padding:12,resize:"vertical"}}
+                    aria-describedby="topic-help" aria-invalid={topic.length>500}
                     aria-label="Topic"
                     value={topic}
                     onChange={(e) => edit(e.target.value)}
-                    maxLength={200}
                     placeholder="What problem should the tutorial solve?"
                   />
+                  <p id="topic-help" aria-live="polite">{topic.length}/500 for research · 200 for ideas and episodes. {topic.length>500 ? `Remove ${topic.length-500} characters. Your text is intact.` : topic.length>200 ? "Research only at this length." : ""}</p>
                   <div className="tools">
                     {["idea", "research", "create"].map((k, i) => (
                       <button
                         key={k}
-                        disabled={busy || topic.trim().length < 4}
+                        disabled={busy || topic.trim().length < 4 || topic.length>(k==="research"?500:200)}
                         className={i === 2 ? "primary" : ""}
                         onClick={() => action(k, topic)}
                       >

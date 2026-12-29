@@ -17,7 +17,8 @@ export function StoryChoice({story:s,busy,saved,submit}:{story:Story;busy:boolea
   const title=s.brief.title;
   return <div style={{marginBlock:12}}>
     <strong>{s.hook}</strong>
-    <p>{s.brief.opening.slice(s.hook.length).trim()}</p>
+    <p>Visual · {s.brief.opening.slice(s.hook.length).trim()}</p>
+    {s.rationale && <><p><strong>Why this rank</strong> {s.rationale}</p><small>{s.brief.audience} · Editorial estimate, audience response unknown. Target 30–45s · about {Math.round([s.hook,...s.arc].join(" ").trim().split(/\s+/).length/2.25)}s at 135 words per minute before pauses.</small></>}
     {saved?<p role="status">Private brief saved for {title}. See the production list.</p>:<>
     <button type="button" ref={button} aria-expanded={open} aria-label={"Create video for "+title}
       onClick={()=>setOpen(!open)}>Create video</button>

@@ -1,7 +1,7 @@
 import {z} from "zod";
 import {randomUUID} from "node:crypto";
 import {pool,channel,deny} from "@/lib/studio";
-import {hash,packet,withCards,readCards} from "./cards";
+import {matchesSummary,hash,packet,withCards,readCards} from "./cards";
 import {options,privateDraft} from "./research";
 
 const binding={id:z.uuid(),revision:z.string().regex(/^[a-f0-9]{64}$/)};
@@ -61,7 +61,7 @@ export async function operate(raw:unknown){
    const p=op.packet, start=op.action==="reserveResearch";
    if(channelRow.settings.paused!==false || p.researchId!==op.id ||
       p.answerHash!==hash(op.message) || p.checkedOn!==new Date().toISOString().slice(0,10) ||
-      !/^1[.] .+? 2[.] .+? 3[.] .+$/.test(op.message) || / 4[.] /.test(op.message))return deny();
+      !matchesSummary(op.message,p))return deny();
    const row=(await db.query("select * from studio_jobs where channel=$1 and id=$2 and kind='research' for update",[channel,op.id])).rows[0];
    if(!row || row.status!==(start?"received":"running") || hash(row.payload)!==op.payloadHash)return deny();
    const evidence=await db.query("select id,status,payload from studio_jobs where channel=$1 and kind='research-evidence' and message=$2 for update",[channel,op.id]);
