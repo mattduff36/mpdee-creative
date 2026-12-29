@@ -18,7 +18,10 @@ export default function BriefCount({value, id}: {value: string; id: string}) {
         if(!action)return;
         const top=field.getBoundingClientRect().top;
         const bottom=action.getBoundingClientRect().bottom;
-        const start=v.offsetTop+12, end=v.offsetTop+v.height-12;
+        const header=document.querySelector<HTMLElement>('header.site-header');
+        const edge=header && ['sticky','fixed'].includes(getComputedStyle(header).position)
+          ? header.getBoundingClientRect().bottom : 0;
+        const start=Math.max(v.offsetTop,edge)+12, end=v.offsetTop+v.height-12;
         if(bottom>end||top<start){
           window.scrollBy({top:bottom-top>end-start?bottom-end:top-start,behavior:'instant'});
         }
