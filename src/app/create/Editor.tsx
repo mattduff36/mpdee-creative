@@ -888,9 +888,13 @@ export default function Editor({
                 {incomplete
                   ? 'Fill in the topic and all three lines to continue.'
                   : !status
-                    ? rights
-                      ? 'Ready. Keep this tab visible until the download starts.'
-                      : 'Check your rights before exporting this video.'
+                    ? support === null
+                      ? 'Checking video export support…'
+                      : support === ''
+                        ? 'You can preview here, but this browser cannot export this video.'
+                        : rights
+                          ? 'Ready. Keep this tab visible until the download starts.'
+                          : 'Check your rights before exporting this video.'
                     : status}
               </p>
             </>
@@ -902,7 +906,9 @@ export default function Editor({
                 ? 'MP4 preferred. Check playback before posting.'
                 : support
                   ? 'WebM only. Some social apps need MP4. Use another browser for MP4.'
-                  : 'Recording is unavailable here. Save your project and captions, then reopen in a recording-capable browser.'}
+                  : guided
+                    ? 'Choose Continue in full editor below. Under Device media and editable archives, download your private .mpdee file. Open it in a browser with video export.'
+                    : 'Video export unavailable. Use Device media and editable archives to move a supported project to another browser. Keep your original files.'}
             </p>
           )}
           {busy ? (
@@ -919,7 +925,7 @@ export default function Editor({
               )}
               <button
                 disabled={
-                  incomplete || !valid || loading || deviceBusy || !rights || support === ''
+                  incomplete || !valid || loading || deviceBusy || !rights || !support
                 }
                 className="primary"
                 onClick={() => play(true)}
