@@ -1,11 +1,12 @@
 import {z} from "zod";
 import {randomUUID} from "node:crypto";
 import {pool,channel,deny} from "@/lib/studio";
-import {hash,packet,withCards} from "./cards";
+import {hash,packet,withCards,readCards} from "./cards";
 import {options,privateDraft} from "./research";
 
 const binding={id:z.uuid(),revision:z.string().regex(/^[a-f0-9]{64}$/)};
 const request=z.union([
+  z.strictObject({action:z.literal("researchReceipt"),id:z.uuid(),payloadHash:z.string().regex(/^[0-9a-f]{64}$/)}),
   z.strictObject({action:z.literal("attach"),packet}),
   z.strictObject({action:z.literal("list")}),
   z.strictObject({action:z.literal("explain"),...binding,reason:z.enum(["no-match","no-new-shots","editorial","technical","accounting"])}),
@@ -32,6 +33,21 @@ export async function operate(raw:unknown){
  const parsed=request.safeParse(raw);
  if(!parsed.success)return deny();
  const op=parsed.data;
+ if(op.action==="researchReceipt"){
+   // One consistent owner-scoped read. No job acknowledgement, history update or queue scan.
+   const sql="select j.id,j.status,j.kind,j.message,j.payload,c.settings->'paused' as paused,"+
+     "(select e.payload from studio_jobs e where e.channel=j.channel and e.kind='research-evidence'"+
+     " and e.status='sealed' and e.message=j.id::text) as cards"+
+     " from studio_jobs j join studio_channel c on c.id=j.channel"+
+     " where j.channel=$1 and j.id=$2 and j.kind='research'";
+   const row=(await pool().query(sql,[channel,op.id])).rows[0];
+   if(!row || typeof row.payload!=="string" || hash(row.payload)!==op.payloadHash ||
+      !["received","running","completed","failed"].includes(row.status))return deny();
+   const receipt=row.status==="completed" && typeof row.message==="string";
+   const cards=receipt && row.cards ? readCards(row) : undefined;
+   return ok({account:channel,id:row.id,payloadHash:op.payloadHash,status:row.status,paused:row.paused!==false,
+     answerHash:receipt?hash(row.message):null,revisions:cards?.map(c=>c.revision)??[]});
+ }
  const db=await pool().connect();
  try{
   await db.query("BEGIN");
