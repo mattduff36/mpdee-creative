@@ -76,16 +76,16 @@ afterEach(() => {
   container.remove();
 });
 
-function input(label: string): HTMLInputElement {
+function input(label: string): HTMLInputElement | HTMLTextAreaElement {
   const element = Array.from(container.querySelectorAll('label')).find((item) => item.textContent?.includes(label));
-  const field = element?.querySelector('input');
+  const field = element?.querySelector<HTMLInputElement|HTMLTextAreaElement>('input,textarea');
   if (!field) throw new Error(`Input not found: ${label}`);
   return field;
 }
 
-function change(field: HTMLInputElement, value: string) {
+function change(field: HTMLInputElement | HTMLTextAreaElement, value: string) {
   act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, value);
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')?.set?.call(field, value);
     field.dispatchEvent(new Event('input', { bubbles: true }));
   });
 }
@@ -99,7 +99,7 @@ function click(text: string) {
 test('applies selected direction safely, resets rights, and undoes prior edits including notes', () => {
   act(() => root.render(<Editor starter />));
   change(input('Topic'), 'My manual topic');
-  const rights = input('I have the rights');
+  const rights = input('I have the rights') as HTMLInputElement;
   act(() => rights.click());
   expect(rights.checked).toBe(true);
   change(input('Your topic'), '<img src=x onerror=alert(1)>');
@@ -135,6 +135,28 @@ test('applies selected direction safely, resets rights, and undoes prior edits i
     });
     expect(container.querySelector('textarea')?.value).toBe('Previous ' + network);
   }
-  expect(input('I have the rights').checked).toBe(false);
+  expect((input('I have the rights') as HTMLInputElement).checked).toBe(false);
   expect(container).not.toHaveTextContent('Undo starting plan');
+});
+
+test('preserves the actual question and answers the canal example in the scenes',()=>{
+  for (const choice of [0,1,2]) {
+    const d=guidedProject({...brief,topic:'Why do canals have paths beside them?'},choice,'');
+    expect(d?.words?.[1]).toMatch(/Horses.*pulling boats/);
+    expect(d?.words?.join(' ')).not.toMatch(/landmark|older map/);
+    expect(d?.idea).toBe('Canal towpath');
+  }
+});
+test('keeps complete hooks and graphic labels for classes outside the example',()=>{
+  for(const topic of ['Saturday pottery class','Thursday weaving workshop','Tuesday coding lesson']){
+    const d=guidedProject({...brief,topic:'A short video about our '+topic+' for beginners',detail:'All tools are included.'},0,'');
+    expect(d?.words).toEqual(['Your first '+topic+'?','All tools are included.','What would you like to try in your first session?']);
+    expect(d?.idea).toBe(topic);
+  }
+  for (const topic of ['What were canal towpaths used for?', 'Why is it called a towpath?', 'Why did canals need a path?'])
+    expect(guidedProject({...brief,topic},0,'')?.words?.[1]).toMatch(/Horses walked/);
+  expect(makeGuidance({...brief,topic:'Why are canal towpaths closed today?'})?.needsAnswer).toBe(true);
+  const question={...brief,topic:'Why do leaves turn red?'};
+  expect(makeGuidance(question)?.needsAnswer).toBe(true);
+  expect(makeGuidance({...question,detail:'Checked answer'})?.needsAnswer).toBe(false);
 });

@@ -795,7 +795,7 @@ export default function Editor({
           <li aria-current={!needsScenes && !rights ? 'step' : undefined}>02　Check rights</li>
           <li aria-current={!needsScenes && rights ? 'step' : undefined}>03　{busy ? 'In progress' : done ? 'Export ready' : 'Export'}</li>
         </ol>
-        <p>{p.source ? 'Check the captions against your footage before exporting.' : 'This preview uses graphics or stills. For a live-action film, add your own cleared footage in the full editor.'}</p>
+        <p>{p.source ? 'Check the captions against your footage before exporting.' : guided ? 'This preview uses graphics or stills. For a live-action film, add your own cleared footage in the full editor.' : <>This preview uses graphics or stills. <a style={{color:"inherit",textDecoration:"underline"}} href="#sourceHeading">Add your own footage</a> to use live action.</>}</p>
       </section>
       <div className="bench">
         {guided && (

@@ -1,3 +1,4 @@
+import { shortSubject } from './guidedBrief';
 import { cuts } from './direction';
 import { topics } from './topics';
 import { formats, initial, type Project } from './local';
@@ -36,10 +37,10 @@ export function Starter({
       </p>
       <label>
         Topic
-        <input
+        <textarea rows={3} style={{height:"auto",minHeight:"5em",resize:"vertical"}}
           maxLength={64}
           value={p.title}
-          onChange={(e) => patch({ title: e.target.value, idea: e.target.value.slice(0, 44) })}
+          onChange={(e) => patch({ title: e.target.value.replace(/[\r\n]+/g," "), idea: shortSubject(e.target.value) })}
         />
       </label>
       {(topic?.prompts ?? ['Opening question', 'One useful tip', 'What to try next']).map(
@@ -49,11 +50,11 @@ export function Starter({
               {times[i]}–{times[i+1]}s
             </span>
             {name}
-            <input
+            <textarea rows={3} style={{height:"auto",minHeight:"5em",resize:"vertical"}}
               maxLength={64}
               value={p.words[i]}
               onChange={(e) =>
-                patch({ words: p.words.map((w, j) => (i === j ? e.target.value : w)) })
+                patch({ words: p.words.map((w, j) => (i === j ? e.target.value.replace(/[\r\n]+/g," ") : w)) })
               }
             />
           </label>

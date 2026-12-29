@@ -144,6 +144,7 @@ export default function Business({ start }: { start: (review: Review) => void })
       if (id === token.current) work(false);
     }
   }
+  const invalidLink = !safeLink(fields.url.trim());
   async function build() {
     if (busy || !rights) return;
     const [name, audience, offer, detail, cta, url] = [
@@ -159,7 +160,7 @@ export default function Business({ start }: { start: (review: Review) => void })
       return;
     }
     if (!safeLink(url)) {
-      say('Use a complete HTTPS link without sign-in details or spaces.');
+      document.getElementById('brand-url')?.focus();
       return;
     }
     const id = ++token.current;
@@ -192,6 +193,9 @@ export default function Business({ start }: { start: (review: Review) => void })
       }
       const join = (...lines: string[]) => lines.filter(Boolean).join('\n');
       const target = 'For ' + audience;
+      const included = /\bincluded[.!]?$/i.test(detail);
+      const prompt = included ? 'What’s included?' : educate ? 'What to try' : 'A closer look';
+      const caption = [cta, url].filter(Boolean).join(' ');
       const draft: Project = {
         ...initial(),
         title: name,
@@ -204,10 +208,10 @@ export default function Business({ start }: { start: (review: Review) => void })
         end: 15,
         words: [offer, detail, cta || target],
         notes: {
-          YouTube: join(offer, name, target, detail, cta, url),
-          Instagram: join(offer, target, detail, name, cta, url),
-          TikTok: join(offer, detail, cta, name, target, url),
-          Facebook: join(name, target, offer, detail, cta, url),
+          YouTube: join(offer + ' | ' + name, target, detail, cta, url),
+          Instagram: join(prompt, detail, offer + ' · ' + name, caption).replace(/\n/g,'\n\n'),
+          TikTok: join(offer + ' — ' + detail, caption),
+          Facebook: join(target + ' · ' + name, offer, detail, caption),
         },
       };
       show({ draft, reel });
@@ -349,11 +353,17 @@ export default function Business({ start }: { start: (review: Review) => void })
                     autoComplete="off"
                     required={!['cta', 'url'].includes(k)}
                     type={k === 'url' ? 'url' : 'text'}
+                    id={'brand-'+k}
+                    aria-invalid={k==='url' && invalidLink}
+                    aria-describedby={k==='url' && invalidLink ? 'brand-link-error' : undefined}
                     maxLength={k === 'url' ? 200 : k === 'audience' ? 58 : 64}
                     value={fields[k]}
                     placeholder={placeholders[k]}
                     onChange={(e) => setFields({ ...fields, [k]: e.target.value })}
                   />
+                  {k==='url' && invalidLink && <small role="alert" id="brand-link-error">
+                    Use a complete HTTPS link without sign-in details or spaces.
+                  </small>}
                 </label>
               ))}
             </div>
@@ -375,8 +385,7 @@ export default function Business({ start }: { start: (review: Review) => void })
             <h2>Your photos · optional</h2>
             <p>
               Choose up to three PNG or JPEG photos. Up to 6 MiB and 8 megapixels each, 12 MiB
-              combined. Empty spaces reuse a selected photo. Without photos you get numbered
-              graphics. Add footage or voice in the editor.
+              combined. Empty spaces reuse a selected photo. Without photos, Studio uses topic icons or text cards. Add footage or voice in the editor.
             </p>
             <label>
               <input

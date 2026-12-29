@@ -53,7 +53,9 @@ export default function ExcelHelpPage() {
                 <tr><th scope="row">B4</th><td>40</td><td>Number</td></tr>
               </tbody>
             </table>
-            <p>To try it from scratch, enter the sample in B2:B4, then put this formula in D2 and fill down to D4:</p>
+            <p>To try it from scratch, type <code>125</code> in B2, <code>&apos;75</code> in B3 and <code>40</code> in B4.
+              The leading apostrophe tells Excel to store 75 as text. Only 75 appears in the cell.
+              Enter this formula in D2 and fill down to D4:</p>
             <code className={styles.formula}>=IF(ISNUMBER(B2),B2,VALUE(B2))</code>
             <p>
               If <code>ISNUMBER</code> is true, the formula keeps the number as is. Otherwise, <code>VALUE</code> converts numeric

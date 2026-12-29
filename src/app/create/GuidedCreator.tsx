@@ -31,7 +31,7 @@ export default function GuidedCreator({ apply, disabled, workspace }: {
       if (typeof data.topic !== 'string' || !data.topic.trim() || data.topic.length > 64 ||
         !Number.isFinite(age) || age < 0 || age > 300000) throw Error();
       setBrief(old => ({ ...old, topic: data.topic }));
-      setShow(true);
+      setShow(false);
     } catch { setLost(true); }
   }, []);
   const guidance = makeGuidance(brief);
@@ -49,8 +49,8 @@ export default function GuidedCreator({ apply, disabled, workspace }: {
         <p>Enter a topic for a 12-second silent video. Choose a template, edit the words and export on this device.</p>
         <label>
           Your topic
-          <input id="producer-topic" value={brief.topic} maxLength={64} placeholder="e.g. Hidden Britain, cars or cafes"
-            onChange={(e) => update({ topic: e.target.value })} />
+          <textarea rows={3} style={{height:"auto",minHeight:"5em"}} id="producer-topic" value={brief.topic} maxLength={64} placeholder="e.g. Hidden Britain, cars or cafes"
+            onChange={(e) => update({ topic: e.target.value.replace(/[\r\n]+/g," ") })} />
         </label>
         <details className="briefOptions"><summary>Audience, time and media options</summary>
         <div className="guidedOptions">
@@ -93,11 +93,26 @@ export default function GuidedCreator({ apply, disabled, workspace }: {
         {followUp(brief)&&<small>Type one true detail or leave this blank for a neutral introduction. No invented offers.</small>}
         <Modes mode={mode} setMode={setMode}/>
         <SeriesDefaults workspace={workspace} mode={mode} change={setMode} closing={setEnding}/>
-        <button type="button" className="primary" disabled={!guidance} onClick={() => setShow(true)}>
+        <button type="button" className="primary" disabled={!guidance} onClick={() => {
+          setShow(true);
+          if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => {
+            const target = document.getElementById('starting-scenes');
+            target?.focus({preventScroll:true});
+            target?.scrollIntoView?.({block:'start'});
+          });
+        }}>
           Show my starting plan
         </button>
         {show && guidance && (
           <div className="guidedResults">
+            <div id="starting-scenes" tabIndex={-1} className="sceneReview" style={{scrollMarginTop:24}}>
+              <strong>Your three scenes</strong>
+              <ol aria-live="polite">{guidedProject(brief,active,hook,ending)?.words?.map((line,i)=><li key={i}>{line || 'Add a checked answer before continuing.'}</li>)}</ol>
+              {guidance.canal && !guidance.detail && <small>Based on the Canal &amp; River Trust history of towpaths.</small>}
+              {guidance.question && !guidance.canal && <label>Your checked answer
+                <textarea rows={3} maxLength={64} value={brief.detail} onChange={e=>update({detail:e.target.value})}/>
+              </label>}
+            </div>
             <fieldset className="guidedDirections">
               <legend>Choose your channel direction</legend>
               {guidance.directions.map((direction, i) => (
@@ -127,21 +142,19 @@ export default function GuidedCreator({ apply, disabled, workspace }: {
                 onChange={(e) => setHook(e.target.value)} />
             </label>
             <div className="sceneReview" aria-live="polite">
-              <strong>Your three scenes</strong>
               <label>
                 Final line <span>(optional edit)</span>
                 <input maxLength={64} value={ending} placeholder={guidedProject(brief, active, hook)?.words?.[2]}
                   onChange={(e) => setEnding(e.target.value)} />
               </label>
               <small>Answer your opening question or give viewers one useful next step.</small>
-              <ol>{guidedProject(brief, active, hook, ending)?.words?.map((line, i) => <li key={i}>{line}</li>)}</ol>
-              <small>{scope==="unspecified"?"Check facts and permissions before sharing. This silent draft uses illustrations.":"This is an outline. Your media requirements remain in effect."}</small>
+              <small style={{display:"block"}}>{scope==="unspecified"?"Check facts and permissions before sharing. This silent draft uses illustrations.":"This is an outline. Your media requirements remain in effect."}</small>
             </div>
-            <ProducerReview key={JSON.stringify([brief,active,hook,ending,mode,scope])} scope={scope} setScope={setScope} mode={mode} brief={brief}
+            {!guidance.needsAnswer && <ProducerReview key={JSON.stringify([brief,active,hook,ending,mode,scope])} scope={scope} setScope={setScope} mode={mode} brief={brief}
               words={guidedProject(brief,active,hook,ending)?.words || []} setClose={setEnding} apply={()=>{
                 const draft=guidedProject(brief,active,hook,ending);
                 if(draft)apply(draft);
-              }}/>
+              }}/>}
             {scope==="unspecified"&&<p>Applying a plan changes the title, scenes, format and four post notes. Undo restores the previous draft.</p>}
           </div>
         )}

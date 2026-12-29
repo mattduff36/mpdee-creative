@@ -21,7 +21,7 @@ export default function IdeaStart() {
         }}>
           <label htmlFor="studioTopic">I want to make a video about…</label>
           <textarea id="studioTopic" maxLength={64} rows={2} value={topic}
-            onChange={e=>edit(e.target.value)} placeholder="Why do canals have paths beside them?" />
+            onChange={e=>edit(e.target.value)} placeholder="Type your idea here" />
           <div className="ideaLine"><button type="button" onClick={()=>edit('Why do canals have paths beside them?')}>Try the canal example</button>
             <button type="submit" disabled={!topic.trim()}>Plan my video　→</button></div>
         </form>

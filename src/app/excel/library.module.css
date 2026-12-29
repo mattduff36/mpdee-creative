@@ -15,5 +15,7 @@
 .library h2{font-size:20px;font-weight:800}
 .library li p{color:#45596d;font-size:15px;margin-top:4px}
 .library nav a{color:#075b53;background:white;border:1px solid #ccdedf;border-radius:9px;padding:10px 14px;font-size:14px}
+.library .csvPack{display:inline-flex;margin-top:10px;min-height:44px;font-size:14px;color:#075b53;text-decoration:underline;text-underline-offset:3px}
+.library .csvPack svg{flex-shrink:0}
 .library a:hover{text-decoration:underline}
 @media(max-width:660px){.library li{grid-template-columns:26px 1fr;gap:10px}.library nav{grid-column:2}.library .pack{font-size:14px}.library header{padding:24px 18px}}

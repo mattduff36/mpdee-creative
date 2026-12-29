@@ -109,8 +109,59 @@ export function brandFrame(
       );
     } else {
       g.fillStyle = ink(accent);
-      g.font = 'bold ' + a * 0.42 + 'px Arial,sans-serif';
-      g.fillText(String(n + 1).padStart(2, '0'), 0, 0);
+      const context=[p.title,...p.words].join(' ');
+      const craft=/\b(pottery|ceramics?|clay|potters?)\b/i.test(context);
+      const bake=/\b(bread|baking|baker[y]?|sourdough|loaf)\b/i.test(context);
+      const classEvent=/\b(class|workshop|lesson|course|session|tour)\b/i.test(context);
+      const dateMark=classEvent && n===2;
+      if (dateMark || craft || bake) {
+        g.save();
+        g.scale(a/100,a/100);
+        g.strokeStyle=ink(accent);g.lineWidth=2.6;g.lineCap='round';g.lineJoin='round';
+        const path=(points:number[][])=>{
+          g.beginPath();
+          points.forEach(([x,y],j)=>j?g.lineTo(x,y):g.moveTo(x,y));
+          g.stroke();
+        };
+        if(dateMark){
+          g.beginPath();g.roundRect(-24,-20,48,42,5);g.stroke();
+          path([[-24,-9],[24,-9]]);path([[-13,-25],[-13,-15]]);path([[13,-25],[13,-15]]);
+          path([[-10,6],[-3,13],[11,0]]);
+        }else if(craft){
+          if(n===0){
+            g.beginPath();g.ellipse(0,-17,17,4,0,0,Math.PI*2);g.stroke();
+            for(const sign of [-1,1]){
+              g.beginPath();g.moveTo(sign*17,-17);g.bezierCurveTo(sign*9,-5,sign*31,3,sign*12,20);g.stroke();
+            }
+            path([[-12,20],[12,20]]);path([[-19,3],[-10,8],[0,3],[10,8],[19,3]]);
+          }else{
+            g.beginPath();g.ellipse(-3,15,22,5,0,0,Math.PI*2);g.stroke();
+            g.beginPath();g.moveTo(-23,14);g.bezierCurveTo(-22,-9,9,-14,17,14);g.stroke();
+            path([[6,-9],[17,-26],[23,-22],[12,-6],[4,-3],[6,-9]]);
+          }
+        }else{
+          g.beginPath();g.ellipse(0,0,27,17,-0.4,0,Math.PI*2);g.stroke();
+          for(const j of [-10,0,10])path([[j-3,-6-j*.32],[j+3,5-j*.32]]);
+        }
+        g.restore();
+      } else {
+      // Set the supplied scene words as a compact title card when no image is available.
+      const tokens=p.words[n].trim().split(/\s+/);
+      let px=a*0.155;
+      let rows:string[]=[];
+      for (;px>=a*0.05;px-=a*0.005) {
+        g.font='bold '+px+'px Arial,sans-serif';
+        rows=[];
+        for(const word of tokens) {
+          const last=rows.length-1;
+          if(last>=0 && g.measureText(rows[last]+' '+word).width<=a*0.67) rows[last]+=' '+word;
+          else rows.push(word);
+        }
+        if(rows.length*px*1.12<=a*0.52) break;
+      }
+      if(rows.length*px*1.12>a*0.52) rows=[p.title];
+      rows.forEach((row,j)=>g.fillText(row,0,(j-(rows.length-1)/2)*px*1.12,a*0.67));
+      }
       g.beginPath();
       g.arc(0, 0, a * 0.4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * u);
       g.strokeStyle = ink(accent);

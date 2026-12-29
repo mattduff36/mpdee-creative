@@ -20,6 +20,18 @@ export type Direction = {
 
 const clean = (value: string, limit: number) => value.replace(/\s+/g, ' ').trim().slice(0, limit).replace(/[\uD800-\uDBFF]$/, '');
 
+// Use a complete subject for graphic labels, keeping the original title intact.
+export function shortSubject(raw: string) {
+  const text = raw.trim().replace(/\s+/g,' ')
+    .replace(/^(?:(?:please )?(?:make|create|film) (?:me )?)?(?:a |an )?(?:short |quick )?(?:video|reel|short|film) (?:on|about|showing) /i,'')
+    .replace(/^(?:our|my|the|a|an) /i,'').replace(/\s+for (?:absolute |complete )?beginners[.!]?$/i,'')
+    .replace(/[.!?]+$/,'').trim() || raw.trim();
+  if(text.length<=44)return text;
+  const words=text.split(' ');
+  while(words.length>1 && words.join(' ').length>44)words.shift();
+  return clean(words.join(' '),44);
+}
+
 export function makeGuidance(brief: CreatorBrief) {
   const topic = clean(brief.topic, 64);
   if (!topic) return null;
@@ -62,6 +74,37 @@ export function makeGuidance(brief: CreatorBrief) {
     };
     directions[2]={name:'A closer look',hook:'What would you notice first?',rationale:'Invite viewers to look again at a verified detail.',scene:detail,ideas:['The setting','A small detail','The wider view']};
   }
+  // A curated explanation is eligible only for a question about the purpose or origin
+  // of a canal towpath. Other questions need a creator-supplied answer.
+  const canal = !detail && /\b(towpaths?|canals?)\b/i.test(topic)
+    && /\b(towpaths?|paths?|footpaths?)\b/i.test(topic)
+    && (/^why (?:do|did|have) canals? (?:have|need) (?:a )?(?:foot|tow)?paths?\b/i.test(topic)
+      || /^why (?:is|was) (?:it|this|the path) called a towpath\??$/i.test(topic)
+      || /^what (?:is|was|were) (?:a |the |canal )*towpaths?(?: used)? for\??$/i.test(topic));
+  const question = /\?$/.test(topic) || /^(why|how|what|where|when|who|which)\b/i.test(topic);
+  const label = shortSubject(topic);
+  if(canal){
+    const hooks=[topic.endsWith('?') ? topic : 'Why do canals have towpaths?', 'How could a horse move a canal boat?', 'Why is it called a towpath?'];
+    const names=['Follow the towpath','A working horse','The clue in the name'];
+    directions.forEach((d,i)=>{
+      d.name=names[i]; d.hook=hooks[i];
+      d.rationale='Connect the path, the horse and the boat it towed.';
+      d.ideas=['The path beside the canal','A horse pulling from the bank','How the towpath got its name'];
+    });
+  } else if(question){
+    directions.forEach((d,i)=>{
+      d.hook=topic;
+      d.name=['Answer the question','Explain the evidence','Take a closer look'][i];
+      d.rationale='Start with the actual question and use your checked answer.';
+      d.ideas=['What prompted the question?', 'How can you show the answer?', 'What might a viewer ask next?'];
+    });
+  } else if(!family){
+    const event=/\b(class|workshop|lesson|course|tour|session)\b/i.test(label);
+    const proposals=event
+      ? ['Your first '+label+'?', 'Inside the '+label, 'Thinking of joining the '+label+'?']
+      : ['Curious about '+label+'?', 'A closer look at '+label, 'How would you approach '+label+'?'];
+    directions.forEach((d,i)=>{d.hook=proposals[i].length<=64?proposals[i]:label;});
+  }
   const recommended = brief.objective === 'document' ? 1 : brief.objective === 'invite' ? 2 : 0;
   const format = brief.production === 'footage'
     ? 'Vertical, three short scenes with your own footage'
@@ -73,7 +116,7 @@ export function makeGuidance(brief: CreatorBrief) {
     : brief.time === 'medium'
       ? 'One video a week: research one idea, collect your material, edit three scenes, then review and post.'
       : 'Two videos a week: check two ideas, batch your material, edit each in three scenes, then review before posting.';
-  return { topic, audience, detail, directions, recommended, format, plan };
+  return { topic, audience, detail, directions, recommended, format, plan, canal, question, needsAnswer: question && !canal && !detail };
 }
 
 export function guidedProject(brief: CreatorBrief, selected: number, hookEdit: string, ending = ''): Partial<Project> | null {
@@ -90,8 +133,14 @@ export function guidedProject(brief: CreatorBrief, selected: number, hookEdit: s
     : theme === 'Behind the cup'
     ? ['Watch where the first drop lands.', 'Listen for the change as the milk warms.', 'Compare the swirl before and after pouring.']
     : ['Start with one small, repeatable step.', 'Think back to the first thing you noticed.', 'Try two approaches and compare the results.'];
-  const middle = guidance.detail || ideas[selected];
-  const close = clean(ending, 64) || (theme === 'Hidden places' ? 'Which local clue would you trace next?'
+  const workshop = /\b(class|workshop|lesson|course|tour|session)\b/i.test(guidance.topic);
+  const middle = guidance.detail || (guidance.canal ? 'Horses walked along the bank, pulling boats by rope.'
+    : guidance.needsAnswer ? '' : workshop ? 'Before you go, check what you need to bring.' : ideas[selected]);
+  const close = clean(ending, 64) || (guidance.canal
+    ? ['That’s why it’s called a towpath.', 'The horse walked the towpath. The boat followed.', 'Next time you walk one, picture the rope to the boat.'][selected]
+    : guidance.question ? 'What would you like to know next?'
+    : workshop ? (guidance.detail ? 'What would you like to try in your first session?' : 'What would you ask the teacher?')
+    : theme === 'Hidden places' ? 'Which local clue would you trace next?'
     : theme === 'One detail' ? 'What would you check before travelling?'
         : theme === 'Behind the bake' ? 'What would you pair it with?'
     : theme === 'Behind the counter' ? 'What would you like to see next?'
@@ -106,7 +155,7 @@ export function guidedProject(brief: CreatorBrief, selected: number, hookEdit: s
   };
   return {
     title: guidance.topic,
-    idea: guidance.topic.slice(0, 44),
+    idea: guidance.canal ? 'Canal towpath' : shortSubject(guidance.topic),
     kind: 'Tutorial',
     style: 'Explainer',
     ratio: 'Vertical',

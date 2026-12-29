@@ -11,7 +11,7 @@ const lessons = [
   ["Numbers stored as text", "Recover the missing £285 in a SUM.", "-uTwh7hW1YY"],
   ["When XLOOKUP misses", "Compare a numeric code with its text equivalent.", "Vz1bbuyW1sk"],
   ["Day or month first?", "Use a known date and catch an impossible one.", "Jk83S9bC15s"],
-  ["Combine weekly exports", "Use the CSV files in the full pack. Start with Weekly, then add Week3 from Later.", "Pqc8RffG9l4"],
+  ["Combine weekly exports", "Extract the ZIP. Select the Weekly folder with two CSVs, then copy Week3.csv from Later into Weekly.", "Pqc8RffG9l4"],
   ["A live sales dashboard", "Add a £45 print sale and watch the chart change.", "O4xh2oU-v3g"],
   ["Compare two order lists", "Find missing orders, a repeat and an unexpected scan.", "etIexQgKOSs"],
   ["Test an AI formula", "Try a deadline one second early, exactly on time and one second late.", "lK6TMNj1qes"],
@@ -28,9 +28,12 @@ export default function Library() {
    <a className={styles.help} href="/excel/help">Need a formula fix? Excel help for UK businesses <ArrowRight size={16} aria-hidden="true"/></a></header>
    <ol>{lessons.map(([title,copy,id],i)=>{
      const n=String(i+1).padStart(2,"0");
-     return <li key={id} id={"lesson-"+n}><span>{n}</span><div><h2>{title}</h2><p>{copy}</p></div>
-     <nav aria-label={title}><a href={"https://youtu.be/"+id}><Play size={15}/>Watch</a>
-     <a href={"/excel/"+n+".xlsx"} download><Download size={16}/>XLSX</a></nav></li>
+     return <li key={id} id={"lesson-"+n}><span>{n}</span><div><h2>{title}</h2><p>{copy}</p>
+     {n==="05" && <a className={styles.csvPack} href="/excel/MPDEE-Excel.zip" download>
+       <Download size={16} aria-hidden="true"/>Download ZIP with practice CSVs
+     </a>}</div>
+     <nav aria-label={title}><a href={"https://youtu.be/"+id} aria-label={"Watch "+title}><Play size={15}/>Watch</a>
+     <a href={"/excel/"+n+".xlsx"} download aria-label={"XLSX workbook for "+title}><Download size={16}/>XLSX</a></nav></li>
    })}</ol>
  </main>
 }
