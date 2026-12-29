@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {validBrief} from '../briefLimit';
 import {guidedProject, type CreatorBrief} from './guidedBrief';
 import {modes,type Mode} from './producerPolicy';
@@ -36,6 +36,7 @@ export function readGuest(raw:string, now:number): State & {project?:Partial<Pro
 }
 
 export function GuestMemory({data,current,offer,resume}:{data:State;current:Project;offer:(pending:boolean)=>void;resume:(d:ReturnType<typeof readGuest>)=>void}){
+ const resumeButton=useRef<HTMLButtonElement>(null);
  const [saving,enable]=useState(false);
  const [available,found]=useState(false);
  const [message,status]=useState('');
@@ -56,6 +57,34 @@ export function GuestMemory({data,current,offer,resume}:{data:State;current:Proj
    status('Tab storage unavailable or draft expired. Keep your own copy.');
   }
  },[offer]);
+ useEffect(()=>{
+  // Only surface an actual refresh offer. Respect links, history and intervening user input.
+  if(!available||(location.hash&&location.hash!=='#studio-idea')||
+    (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming|undefined)?.type!=='reload')return;
+  let frame=0;
+  const events=['pointerdown','wheel','touchstart','keydown','input','focusin','hashchange','popstate'];
+  function cancel(){
+   cancelAnimationFrame(frame);
+   window.removeEventListener('pageshow',schedule);
+   events.forEach(name=>window.removeEventListener(name,cancel,true));
+  }
+  function schedule(){
+   frame=requestAnimationFrame(()=>{
+    cancel();
+    const button=resumeButton.current;
+    if(!button||(location.hash&&location.hash!=='#studio-idea')||document.activeElement!==document.body||!button.getClientRects().length)return;
+    const rect=button.getBoundingClientRect();
+    const viewport=window.visualViewport;
+    const top=viewport?.offsetTop??0;
+    if(rect.top<top+48||rect.bottom>top+(viewport?.height??innerHeight)-16)
+     button.scrollIntoView({block:'center',behavior:'instant'});
+   });
+  }
+  events.forEach(name=>window.addEventListener(name,cancel,{capture:true,passive:true}));
+  if(document.readyState==='complete')schedule();
+  else window.addEventListener('pageshow',schedule,{once:true});
+  return cancel;
+ },[available]);
  useEffect(()=>{
   if(!saving)return;
   try{
@@ -96,7 +125,7 @@ export function GuestMemory({data,current,offer,resume}:{data:State;current:Proj
  }
  return <div className="tabMemory">
    {available?<><strong>Saved text available in this tab</strong>
-   <button type="button" onClick={load}>{data.brief.topic?'Replace this plan with saved text':'Resume saved text'}</button>
+   <button ref={data.brief.topic?null:resumeButton} type="button" onClick={load}>{data.brief.topic?'Replace this plan with saved text':'Resume saved text'}</button>
    <button type="button" onClick={clear}>Discard tab copy</button></>:
    <label><input type="checkbox" checked={saving} disabled={!saving&&!validBrief(data.brief.topic)}
       onChange={e=>e.target.checked?enable(true):clear()}/> Remember text through refresh</label>}
