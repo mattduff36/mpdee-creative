@@ -13,6 +13,7 @@ const request=z.union([
   z.strictObject({action:z.literal("researchReceipt"),id:z.uuid(),payloadHash:z.string().regex(/^[0-9a-f]{64}$/)}),
   z.strictObject({action:z.literal("attach"),packet}),
   z.strictObject({action:z.literal("list")}),
+  z.strictObject({action:z.literal("filmReceipt"),...binding}),
   z.strictObject({action:z.literal("explain"),...binding,reason:z.enum(["no-match","no-new-shots","editorial","technical","accounting"])}),
   z.strictObject({action:z.enum(["claim","verify","hold","qc"]),...binding}),
 ]);
@@ -67,7 +68,7 @@ export async function operate(raw:unknown){
    const evidence=await db.query("select id,status,payload from studio_jobs where channel=$1 and kind='research-evidence' and message=$2 for update",[channel,op.id]);
    const seal=hash(JSON.stringify([op.claim,op.payloadHash,p]));
    if(start){
-     if(evidence.rows.length || (await db.query("select 1 from studio_jobs where channel=$1 and kind in ('research','create') and (status='running' or (status in ('queued','received') and (created,id)<(select created,id from studio_jobs where id=$2 and channel=$1))) limit 1",[channel,op.id])).rows.length)return deny();
+     if(evidence.rows.length || (await db.query("select 1 from studio_jobs where channel=$1 and ((kind='research-film' and status='private-working') or (kind in ('research','create') and (status='running' or (status in ('queued','received') and (created,id)<(select created,id from studio_jobs where id=$2 and channel=$1))))) limit 1",[channel,op.id])).rows.length)return deny();
      await db.query("insert into studio_jobs(id,channel,kind,payload,status,message) values($1,$2,'research-evidence',$3,'reserved',$4)",[randomUUID(),channel,seal,op.id]);
    }else{
      const e=evidence.rows[0];
@@ -77,7 +78,7 @@ export async function operate(raw:unknown){
    }
    const status=start?"running":"completed", message=start?"Checking independently reviewed sources":op.message;
    await db.query("update studio_jobs set status=$1,message=$2,updated=now() where channel=$3 and id=$4",[status,message,channel,op.id]);
-   await db.query("insert into studio_events(channel,message) values ($1,$2)",[channel,"research · "+status+" · "+message]);
+   await db.query("insert into studio_events(channel,message) values ($1,$2)",[channel,"research Â· "+status+" Â· "+message]);
    await db.query("COMMIT");
    return ok({status});
   }
@@ -95,9 +96,17 @@ export async function operate(raw:unknown){
   }
   if(op.action==="list"){
     const jobs=(await db.query("select id,status,payload from studio_jobs where channel=$1 and kind='research-film' and status in ('private-requested','private-working') order by updated limit 20",[channel])).rows;
-    return ok({paused:!!channelRow.settings.paused,jobs:jobs.map(j=>({id:j.id,status:j.status,story:JSON.parse(j.payload)}))});
+    return ok({paused:channelRow.settings.paused!==false,jobs:jobs.map(j=>({id:j.id,status:j.status,story:JSON.parse(j.payload)}))});
   }
-  if(channelRow.settings.paused && op.action!=="hold")return deny();
+  if(op.action==="filmReceipt"){
+    const found=await bound(db,op.id,op.revision);
+    if(!found)return deny();
+    return ok({account:channel,id:op.id,revision:op.revision,status:found.row.status,paused:channelRow.settings.paused!==false});
+  }
+  if(channelRow.settings.paused!==false && op.action!=="hold")return deny();
+  if(op.action==="claim" && (await db.query(
+    "select 1 from studio_jobs where channel=$1 and ((kind='research-film' and status='private-working') or (kind in ('research','create') and status='running')) limit 1",
+    [channel])).rows.length)return deny();
   const match=await bound(db,op.id,op.revision);
   if(op.action==="explain"){
     if(!match || match.row.status!=="private-held" || (match.row.message && match.row.message!==op.reason))return deny();

@@ -4,6 +4,7 @@ import { timingSafeEqual } from "crypto";
 import { z } from "zod";
 export const preferredRegion = "lhr1";
 const input = z.object({
+  ownerEvents: z.literal(true).optional(),
   snapshot: z
     .object({
       channel: z.literal(channel),
@@ -44,14 +45,20 @@ export async function POST(r: Request) {
   if (!body.success)
     return Response.json({ error: "Invalid snapshot" }, { status: 400 });
   const { snapshot, acks } = body.data;
+  const collectOwner = body.data.ownerEvents === true && !snapshot;
   const db = await pool().connect();
   try {
     await db.query("BEGIN");
     const {
-      rows: [{ settings }],
+      rows: [{ settings, eventids, observed }],
     } = await db.query(
-      "update studio_channel set seen=now(),snapshot=coalesce($2,snapshot) where id=$1 returning settings-'publishing' as settings",
-      [channel, snapshot],
+      `update studio_channel set seen=now(),snapshot=coalesce($2,snapshot) where id=$1 returning settings-'publishing' as settings,
+       case when $3::boolean and settings->'paused' = 'false'::jsonb then
+         array(select json_build_object('id',j.id,'working',j.status='private-working') from studio_jobs j where j.channel=$1
+           and j.kind='research-film' and j.status in ('private-working','private-requested')
+           order by (j.status='private-working') desc,j.created,j.id limit 2)
+       end as eventids, seen as observed`,
+      [channel, snapshot, collectOwner],
     );
     if (snapshot) {
       const small = {
@@ -94,6 +101,11 @@ export async function POST(r: Request) {
     const jobs = collect ? result.rows[0].jobs : result.rows;
     return Response.json({
       settings: { ...defaults, ...settings, approval:"manual" }, jobs,
+      ...(collectOwner && Array.isArray(eventids) ? {
+        ownerFilmSignals:eventids.map((event:{id:string})=>event.id),
+        ownerFilmWorking:eventids.some((event:{working:boolean})=>event.working),
+        ownerFilmChannel:channel,ownerFilmObserved:observed
+      } : {}),
       ...(collect ? {filmSignals:result.rows[0].signals} : {})
     });
   } catch (e) {
