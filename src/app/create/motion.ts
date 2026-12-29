@@ -68,7 +68,7 @@ export function motion(
         ? concise
         : 'Scene 0' + (i + 1);
   const names = [
-    ['QUESTION', 'METHOD', 'CHECK'],
+    [p.words[0].trim().endsWith('?') ? 'QUESTION' : 'OPENING', 'METHOD', 'CHECK'],
     ['REVEAL', 'DETAIL', 'TRY IT'],
     ['NEWS', 'DETAILS', 'NEXT'],
   ][mode];
@@ -113,11 +113,16 @@ export function motion(
           k === i ? '#146751' : '#9dafc4',
         );
     }
-    const x = 145 + Math.sin(t * 3) * 8,
-      y = -22 + i * 56 - (1 - entry) * 56;
-    circle(x, y, 29 + 5 * Math.sin(u * 3), accent);
-    circle(x, y, 23, ink);
-    label(i === 2 ? '✓' : '→', x, y, 27, light);
+    // Keep the badge inside the list, even on the first preview frame.
+    const x = 157 + Math.sin(t * 3) * 4,
+      y = -22 + i * 56 - (i ? (1 - entry) * 56 : 0);
+    g.save();
+    g.translate(x,y);
+    g.scale(0.78+0.22*entry,0.78+0.22*entry);
+    circle(0, 0, 26 + 3 * Math.sin(u * 3), accent);
+    circle(0, 0, 21, ink);
+    label(i === 2 ? '✓' : '→', 0, 0, 26, light);
+    g.restore();
   } else if (mode === 1) {
     const glow = g.createRadialGradient(0, 0, 10, 0, 0, 305);
     glow.addColorStop(0, '#dd91ff88');

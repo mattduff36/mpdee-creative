@@ -1,3 +1,5 @@
+import {ReferencePace} from './ReferencePace';
+import {SeriesPlan} from './SeriesPlan';
 import {SeriesDefaults} from './SeriesDefaults';
 import {Modes,ProducerReview} from './ProducerReview';
 import {followUp,type Mode} from './producerPolicy';
@@ -52,6 +54,11 @@ export default function GuidedCreator({ apply, disabled, workspace, current, pen
     <details className="guidedCreator" open={!workspace}>
       <summary><span>Start with an idea</span><small>{workspace?'New plan for this project':'Get a simple plan · no sign-in'}</small></summary>
       <fieldset disabled={disabled}>
+        <SeriesPlan workspace={workspace} initial={brief.topic.length<=64?brief.topic:''} apply={plan=>{
+          update({topic:plan.topic,audience:plan.audience,objective:plan.objective,detail:plan.detail});
+          setHook(plan.opening);setEnding(plan.ending);setShow(true);
+          requestAnimationFrame(()=>{const el=document.getElementById('starting-scenes');el?.focus({preventScroll:true});el?.scrollIntoView({block:'start'});});
+        }}/>
         {lost && !brief.topic && <p role="status">Your idea could not be restored. Type it below to continue.</p>}
         <p>Write your idea, review three scenes and download a silent illustrated video. Invitations unlock private AI production.</p>
         <label>
@@ -115,6 +122,7 @@ export default function GuidedCreator({ apply, disabled, workspace, current, pen
             onChange={(e) => update({ detail: e.target.value })} />
         </label>
         {followUp(brief)&&<small>Type one true detail or leave this blank for a neutral introduction. No invented offers.</small>}
+        <ReferencePace value={brief.seconds} change={seconds=>{mark(false);update({seconds})}}/>
         <Modes mode={mode} setMode={setMode}/>
         <SeriesDefaults workspace={workspace} mode={mode} change={setMode} closing={setEnding}/>
         </details>

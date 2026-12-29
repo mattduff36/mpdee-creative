@@ -3,6 +3,7 @@ import { subject } from './direction';
 import type { Network, Project } from './local';
 
 export type CreatorBrief = {
+  seconds?: 12|15|18;
   topic: string;
   audience: string;
   objective: 'teach' | 'document' | 'invite';
@@ -177,7 +178,7 @@ export function guidedProject(brief: CreatorBrief, selected: number, hookEdit: s
     TikTok: [hook, context, middle, close].join('\n'),
   };
   return {
-    start: 0, end: guidance.canal ? 18 : 12,
+    start: 0, end: brief.seconds ?? (guidance.canal ? 18 : 12),
     title: guidance.topic,
     idea: guidance.canal ? 'Canal towpath' : shortSubject(guidance.topic),
     kind: 'Tutorial',

@@ -13,13 +13,13 @@ export function readGuest(raw:string, now:number): State & {project?:Partial<Pro
  const x=JSON.parse(raw);
  const b=x.brief;
  if(x.v!==1||!Number.isSafeInteger(x.at)||now<x.at||now-x.at>=lifetime||
- !valid(b.topic,1000)||!validBrief(b.topic)||!valid(b.audience,80)||!valid(b.detail,64)||
+ (b.seconds!==undefined&&![12,15,18].includes(b.seconds))||!valid(b.topic,1000)||!validBrief(b.topic)||!valid(b.audience,80)||!valid(b.detail,64)||
  !['teach','document','invite'].includes(b.objective)||!['short','medium','long'].includes(b.time)||
  !['text','voice','footage'].includes(b.production)||!valid(x.hook,64)||!valid(x.ending,64)||
  ![0,1,2].includes(x.active)||!modes.includes(x.mode)||typeof x.show!=='boolean'||
  !['motion','mixed','unspecified'].includes(x.scope)||(b.production==='footage'&&x.scope!=='motion'))throw Error();
  const {topic,audience,detail,objective,time,production}=b;
- const brief={topic,audience,detail,objective,time,production};
+ const brief={topic,audience,detail,objective,time,production,...(b.seconds?{seconds:b.seconds}:{})};
  const {active,hook,ending,scope,mode,show}=x;
  const a=x.edit;
  let project:Partial<Project>|undefined;

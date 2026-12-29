@@ -415,7 +415,12 @@ export function creatorService(
       )
         return reject(401);
       if (!callback && r.headers.get('x-creator') !== account.user.id) return reject(403);
-      if (!(await allow('social:' + account.user.id, 25, 900))) return reject(429);
+      if (!(await allow('social:' + account.user.id, 25, 900))) {
+        // An exhausted calendar quota must not strand a connection. This action
+        // only removes this session's local link. Provider requests stay capped.
+        if (callback || r.headers.get('x-action') !== 'disconnect' ||
+            !(await allow('unlink:' + account.user.id, 4, 900))) return reject(429);
+      }
       return social(r, account.user.id, account.session.id, allow);
     }
     let body: z.infer<typeof input> | undefined;
