@@ -143,7 +143,7 @@ test('applies selected direction safely, resets rights, and undoes prior edits i
 test('preserves the actual question and answers the canal example in the scenes',()=>{
   for (const choice of [0,1,2]) {
     const d=guidedProject({...brief,topic:'Why do canals have paths beside them?'},choice,'');
-    expect(d?.words?.[1]).toMatch(/Horses.*pulling boats/);
+    expect(d?.words?.[1]).toMatch(/Horses.*pulling cargo boats/);
     expect(d?.words?.join(' ')).not.toMatch(/landmark|older map/);
     expect(d?.idea).toBe('Canal towpath');
   }
@@ -184,4 +184,18 @@ test('accepts 500 Unicode code points, rejects overflow without generating a cli
  const topic='🌿'.repeat(500);
  expect(makeGuidance({...brief,topic})?.fullBrief).toBe(topic);
  expect(guidedProject({...brief,topic:topic+'a'},0,'')).toBeNull();
+});
+
+const {readGuest}=require('./GuestMemory') as typeof import('./GuestMemory');
+test('tab restore expires, rejects malformed input and never carries authority',()=>{
+ const saved={brief,active:0,hook:'',ending:'',scope:'unspecified',mode:'Work with me',show:true,at:100,v:1,rights:true,token:'fake'};
+ const load=(extra:object={},at=101)=>readGuest(JSON.stringify({...saved,...extra}),at);
+ expect(load()).toMatchObject({brief,applied:false});
+ expect(load()).not.toHaveProperty('rights');
+ expect(load()).not.toHaveProperty('token');
+ expect(()=>load({},7200100)).toThrow();
+ expect(()=>load({},99)).toThrow();
+ expect(()=>load({edit:{words:['one']}})).toThrow();
+ expect(()=>load({brief:{...brief,topic:'x'.repeat(501)}})).toThrow();
+ expect(()=>load({active:3})).toThrow();
 });

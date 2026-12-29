@@ -23,3 +23,8 @@
 .ideaStart nav span{display:block;font-size:14px;line-height:1.4;font-weight:500;margin-top:5px;color:#394869}
 .ideaStart .ideaFine a{text-decoration:underline;text-underline-offset:3px}
 @media(max-width:660px){.ideaStart nav{grid-template-columns:1fr}.ideaStart nav a{padding:12px 16px}}
+
+.ideaLine button[type=submit]{background:#2448c6;color:#fff;border-radius:12px;padding:12px 16px}
+.ideaLine button[type=submit]:disabled{background:#e2e6f0;color:#404965}
+.ideaLine button[type=button]{background:none;color:#2448c6;text-decoration:underline;padding:8px}
+@media(max-width:600px){.ideaStart textarea{height:106px}.ideaLine{gap:4px}}

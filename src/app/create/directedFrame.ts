@@ -1,3 +1,4 @@
+import { towpath } from './towpath29';
 import type { Project } from './local';
 import { subject, readings } from './direction';
 
@@ -11,6 +12,7 @@ const tau = Math.PI*2;
 export function directedFrame(g:CanvasRenderingContext2D,p:Project,w:number,h:number,i:number,u:number) {
   const family = subject(p.idea);
   if (!family || p.style !== 'Explainer' || p.source) return false;
+  const canal = p.idea === 'Canal towpath';
   const atlas = family === 'atlas', car = family === 'garage';
   const night = atlas ? '#072b2f' : car ? '#101723' : '#391d1b';
   const light = atlas ? '#fff4dc' : car ? '#f6f8fb' : '#ffead1';
@@ -56,7 +58,7 @@ export function directedFrame(g:CanvasRenderingContext2D,p:Project,w:number,h:nu
   g.save();g.translate(x,y);
   const scale=(square?.61:wide?.89:1)*(1+.022*Math.sin(t*2));
   g.scale(scale,scale);
-  if(atlas){
+  if(canal){ towpath(g,i,u); }else if(atlas){
     // A schematic survey, with continuous contours and a route drawn across three beats.
     g.save();g.beginPath();g.arc(0,0,231,0,tau);g.clip();
     for(let k=-5;k<=5;k++){
@@ -172,7 +174,7 @@ export function directedFrame(g:CanvasRenderingContext2D,p:Project,w:number,h:nu
   const cy=wide?360:square?552:931;
   const max=wide?500:559;
   const top=wide?151:square?90:165;
-  text(p.idea,centre,top,max,Math.min(32,Math.floor(1070/Math.max(1,p.idea.length))),'bold 1px Arial, sans-serif',accent);
+  if (!canal) text(p.idea,centre,top,max,Math.min(32,Math.floor(1070/Math.max(1,p.idea.length))),'bold 1px Arial, sans-serif',accent);
   const alpha=(i===0?.85+.15*enter:enter)*(i===2?1:leave);
   g.globalAlpha=alpha;
   const extent=(wide?136:108)*alpha;

@@ -12,7 +12,7 @@ export default function IdeaStart() {
       <div className="ideaInner">
         <strong className="ideaStamp">MPDEE STUDIO　 /　 FREE BETA</strong>
         <h1 id="hero-title">Start with <em>one idea.</em></h1>
-        <p>What would you like to show someone? Turn a topic into a three-scene plan, then edit your video on this device.</p>
+        <p>Describe your idea for a free, silent illustrated short. Review three scenes, edit and download. AI production is invitation-only.</p>
         <form onSubmit={event => {
           event.preventDefault();
           if (!validBrief(topic)) return;
@@ -25,11 +25,13 @@ export default function IdeaStart() {
           <textarea id="studioTopic" aria-describedby="idea-count" aria-invalid={!!topic.trim() && !validBrief(topic)} rows={topic.length>70?5:2} value={topic}
             onChange={e=>edit(e.target.value)} placeholder="Type your idea here" />
           <BriefCount id="idea-count" value={topic} />
-          <div className="ideaLine"><button type="button" onClick={()=>edit('Why do canals have paths beside them?')}>Try the canal example</button>
-            <button type="submit" disabled={!validBrief(topic)}>Plan my video　→</button></div>
+          <div className="ideaLine">
+            <button type="submit" disabled={!validBrief(topic)}>Plan my video　→</button>
+            <button type="button" onClick={()=>edit('Why do canals have paths beside them?')}>Try the canal example</button>
+          </div>
         </form>
         {blocked && <p role="alert">This tab cannot carry your idea over. Copy it, then <a href="/create/first">open the guided editor</a>.</p>}
-        <p className="ideaFine">Free template editor · No login or commission · Post manually<br/>Your idea stays in this tab. AI film production is invitation-only.</p>
+        <p className="ideaFine">Save text by choice in this tab · Post manually<br/>Add your own footage or voice in the full editor.</p>
         <nav aria-label="Choose your starting point">
           <a href="/create/first"><strong>Make your first video</strong><span>New to video? Follow a guided example.</span></a>
           <a href="/create/business"><strong>Create a brand video</strong><span>Show an offer with your details and photos.</span></a>

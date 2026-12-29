@@ -34,7 +34,7 @@ import {
   Network,
 } from './local';
 type Vault = Awaited<ReturnType<typeof unlock>>;
-type GuidedSnapshot = Pick<Project, 'title' | 'idea' | 'kind' | 'style' | 'ratio' | 'words' | 'notes'>;
+type GuidedSnapshot = Pick<Project, 'start' | 'end' | 'title' | 'idea' | 'kind' | 'style' | 'ratio' | 'words' | 'notes'>;
 export default function Editor({
   starter = false,
   business = false,
@@ -43,6 +43,17 @@ export default function Editor({
   business?: boolean;
 }) {
   const [building, build] = useState(business);
+  const [planningOnly, setPlanningOnly] = useState(false);
+  const focusApplied=useRef(false);
+  useEffect(()=>{
+    if (!focusApplied.current || planningOnly) return;
+    const preview=document.getElementById('brandExport');
+    if (!preview) return;
+    focusApplied.current=false;
+    preview.tabIndex=-1;
+    preview.focus({preventScroll:true});
+    preview.scrollIntoView?.({block:'start',behavior:'instant'});
+  });
   const [guided, guide] = useState(starter);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -355,7 +366,7 @@ export default function Editor({
       const ext = await container(blob);
       if (ac.signal.aborted) throw Error('Cancelled.');
 
-      const file = new File([blob], 'studio-' + p.network + '.' + ext, {
+      const file = new File([blob], (p.title.normalize('NFKD').toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,64)||'studio') + '-' + p.network.toLowerCase() + '.' + ext, {
         type: ext === 'mp4' ? 'video/mp4' : 'video/webm',
       });
       download(file, file.name);
@@ -370,7 +381,7 @@ export default function Editor({
       say(
         (ext === 'webm'
           ? 'WebM download requested. Check app support. Renaming it will not convert it to MP4.'
-          : 'MP4 download requested. Check playback and sound before posting.') +
+          : p.source || voice ? 'MP4 download requested. Review playback before sharing.' : 'Silent MP4 download requested. Check the picture and captions before sharing.') +
           ' ' +
           formats[p.ratio].join(' × ') +
           ' · ' +
@@ -585,8 +596,7 @@ export default function Editor({
       <p>{!guided && <><Link href="/create/first">Start with a guided idea</Link> · </>}<a href="/create/story" target="_blank" rel="noopener noreferrer">Make a longer story with timed captions and narration (new tab)</a></p>
       {guided ? (
         <p className="firstIntro">
-          Edit the example, then preview or download. Free, silent and made on this device. No
-          sign-in or fees.
+          No sign-in. Save text in this tab by choice before refreshing. Download your video to keep it.
         </p>
       ) : (
         <>
@@ -722,29 +732,25 @@ export default function Editor({
         </>
       )}
       {(guided || (online && !vault && p.id.startsWith('cloud:'))) && (
-        <GuidedCreator key={guided?"guest":JSON.stringify([online,p.id])}
+        <GuidedCreator current={guided?p:undefined} pending={guided?setPlanningOnly:undefined}
+          restore={draft=>{open({...sample(),...draft});seek(0);say('Restored text. Check the scenes and confirm your rights again.');}}
+          key={guided?"guest":JSON.stringify([online,p.id])}
           workspace={!guided && online && p.id.startsWith('cloud:') ? {actor:online,id:p.id.slice(6)} : undefined}
           disabled={busy || loading || deviceBusy}
           apply={(draft) => {
             setGuidedUndo((previous) => previous ?? ({
-              title: p.title, idea: p.idea, kind: p.kind, style: p.style,
+              title: p.title, idea: p.idea, kind: p.kind, style: p.style, start:p.start, end:p.end,
               ratio: p.ratio, words: [...p.words], notes: { ...p.notes },
             }));
             patch(draft);
-            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => {
-              const preview = document.querySelector<HTMLElement>('#brandExport');
-              if (preview) {
-                preview.tabIndex = -1;
-                preview.focus({ preventScroll: true });
-                preview.scrollIntoView?.({ block: 'start' });
-              }
-            });
+            focusApplied.current=true;
             confirmRights(false);
             seek(0);
             say('Starting plan applied. Review the scenes and post text, then reconfirm your rights.');
           }}
         />
       )}
+      <div hidden={guided && planningOnly} style={{display:guided && planningOnly?"none":"contents"}}>
       {guidedUndo && (
         <div className="guidedUndo" role="status">
           <span>Starting plan applied. Your previous title, scenes, format and post notes can be restored.</span>
@@ -775,7 +781,7 @@ export default function Editor({
         }}>Continue in story editor</button>
       </details>}
       {guided && (
-        <Examples
+        <details className="guidedCreator"><summary>Browse sample projects</summary><Examples
           preview={incomplete ? undefined : () => play(false)}
           p={p}
           busy={busy}
@@ -783,13 +789,14 @@ export default function Editor({
             open(next);
             say('');
           }}
-        />
+        /></details>
       )}
       <section className="cutRoom" aria-label="Editing workspace">
         <div className="cutHeading"><div><small>MPDEE STUDIO　/　{p.ratio}</small>
           <h2>{p.title || 'Untitled video'}</h2></div>
           <span>{p.source ? 'Your footage' : branded(p) ? 'Brand draft' : 'Graphic draft'} · {Math.round((p.end-p.start)*10)/10}s</span>
         </div>
+        {guided && !guidedUndo && p.title===sample().title && <p>Example project · Your own plan replaces this example when you apply it.</p>}
         <ol className="productionSteps" aria-label="Local editing stages">
           <li aria-current={needsScenes ? 'step' : undefined}>01　Scenes</li>
           <li aria-current={!needsScenes && !rights ? 'step' : undefined}>02　Check rights</li>
@@ -883,7 +890,7 @@ export default function Editor({
                   : !status
                     ? rights
                       ? 'Ready. Keep this tab visible until the download starts.'
-                      : 'You can use this sample. Tick the box to enable export.'
+                      : 'Check your rights before exporting this video.'
                     : status}
               </p>
             </>
@@ -1363,12 +1370,13 @@ export default function Editor({
           </p>
         </section>
       )}
+      </div>
       <PostReview key={online || "signed-out"} />
       <footer id="privacy">
         <h2>Private by design</h2>
         <p>
           Use only material you own or have permission to share. Workspace names are visible on this
-          device. Local drafts are encrypted in this browser. Online drafts are stored on our server
+          device. The optional guest text copy is unencrypted in this tab. Local workspace drafts are encrypted in this browser. Online drafts are stored on our server
           with your creator account. Downloads are separate, unencrypted files. Delete saved
           projects above and remove downloads separately. Optional Buffer access uses separate
           consent. No scheduled posts, fees or revenue sharing in this beta.

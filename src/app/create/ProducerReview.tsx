@@ -32,7 +32,7 @@ export function ProducerReview({scope,setScope,brief,mode,words,setClose,apply}:
       <option value="mixed">Documentary with stills and footage</option>
     </select>
   </label>
-  {kept?<><p role="status">Draft kept in this tab. Closing or refreshing loses these edits.</p>
+  {kept?<><p role="status">Plan paused. Enable Remember text before refreshing. Closing this tab can lose edits.</p>
     <button type="button" onClick={()=>keep(false)}>Resume this plan</button></>:<>
    {material&&<div>
     <p>{strategy.message}</p>
@@ -56,7 +56,7 @@ export function ProducerReview({scope,setScope,brief,mode,words,setClose,apply}:
      const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([body],{type:"text/plain"}));a.download="production-outline.txt";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
     }}>Save text outline with visual requirements</button>:
     <button type="button" className="primary" disabled={applied} onClick={()=>{done(true);apply();}}>Use this direction in my video</button>)}
-   {applied?<p role="status">Applied once. Check your scenes below.</p>:<button type="button" onClick={()=>keep(true)}>Keep draft for later in this tab</button>}
+   {applied?<p role="status">Applied once. Check your scenes below.</p>:<button type="button" onClick={()=>keep(true)}>Pause this plan</button>}
   </>}
  </div>;
 }

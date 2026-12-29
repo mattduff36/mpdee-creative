@@ -157,10 +157,10 @@ export function guidedProject(brief: CreatorBrief, selected: number, hookEdit: s
     ? ['Watch where the first drop lands.', 'Listen for the change as the milk warms.', 'Compare the swirl before and after pouring.']
     : ['Start with one small, repeatable step.', 'Think back to the first thing you noticed.', 'Try two approaches and compare the results.'];
   const workshop = /\b(class|workshop|lesson|course|tour|session)\b/i.test(guidance.topic);
-  const middle = guidance.detail || (guidance.canal ? 'Horses walked along the bank, pulling boats by rope.'
+  const middle = guidance.detail || (guidance.canal ? 'Horses walked along the bank, pulling cargo boats by rope.'
     : guidance.needsAnswer ? '' : workshop ? 'Before you go, check what you need to bring.' : ideas[selected]);
   const close = clean(ending, 64) || (guidance.canal
-    ? ['That’s why it’s called a towpath.', 'The horse walked the towpath. The boat followed.', 'Next time you walk one, picture the rope to the boat.'][selected]
+    ? ['Today you can walk the towpath where horses once worked.', 'The horse walked the towpath. The boat followed.', 'Next time you walk one, picture the rope to the boat.'][selected]
     : guidance.question ? 'What would you like to know next?'
     : workshop ? (guidance.detail ? 'What would you like to try in your first session?' : 'What would you ask the teacher?')
     : theme === 'Hidden places' ? 'Which local clue would you trace next?'
@@ -177,6 +177,7 @@ export function guidedProject(brief: CreatorBrief, selected: number, hookEdit: s
     TikTok: [hook, context, middle, close].join('\n'),
   };
   return {
+    start: 0, end: guidance.canal ? 18 : 12,
     title: guidance.topic,
     idea: guidance.canal ? 'Canal towpath' : shortSubject(guidance.topic),
     kind: 'Tutorial',
