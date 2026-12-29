@@ -70,9 +70,9 @@ export function Starter({
             <option key={r} value={r}>
               {
                 [
-                  'Vertical · Reels, Shorts and TikTok',
-                  'Square · feed posts',
-                  'Landscape · widescreen video',
+                  'Reels, Shorts, TikTok · 9:16',
+                  'Square feed · 1:1',
+                  'Widescreen · 16:9',
                 ][i]
               }
             </option>
