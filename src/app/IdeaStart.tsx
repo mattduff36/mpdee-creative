@@ -1,6 +1,8 @@
 'use client';
 import { useState } from 'react';
 import './idea.css';
+import BriefCount from './BriefCount';
+import { validBrief } from './briefLimit';
 
 export default function IdeaStart() {
   const [topic, edit] = useState('');
@@ -13,17 +15,18 @@ export default function IdeaStart() {
         <p>What would you like to show someone? Turn a topic into a three-scene plan, then edit your video on this device.</p>
         <form onSubmit={event => {
           event.preventDefault();
-          if (!topic.trim()) return;
+          if (!validBrief(topic)) return;
           try {
-            sessionStorage.setItem('studio.handoff', JSON.stringify({ topic:topic.trim(), at:Date.now() }));
+            sessionStorage.setItem('studio.handoff', JSON.stringify({ topic, at:Date.now() }));
             location.assign('/create/first#studio-idea');
           } catch { warn(true); }
         }}>
           <label htmlFor="studioTopic">I want to make a video about…</label>
-          <textarea id="studioTopic" maxLength={64} rows={2} value={topic}
+          <textarea id="studioTopic" aria-describedby="idea-count" aria-invalid={!!topic.trim() && !validBrief(topic)} rows={topic.length>70?5:2} value={topic}
             onChange={e=>edit(e.target.value)} placeholder="Type your idea here" />
+          <BriefCount id="idea-count" value={topic} />
           <div className="ideaLine"><button type="button" onClick={()=>edit('Why do canals have paths beside them?')}>Try the canal example</button>
-            <button type="submit" disabled={!topic.trim()}>Plan my video　→</button></div>
+            <button type="submit" disabled={!validBrief(topic)}>Plan my video　→</button></div>
         </form>
         {blocked && <p role="alert">This tab cannot carry your idea over. Copy it, then <a href="/create/first">open the guided editor</a>.</p>}
         <p className="ideaFine">Free template editor · No login or commission · Post manually<br/>Your idea stays in this tab. AI film production is invitation-only.</p>

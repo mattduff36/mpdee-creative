@@ -1,3 +1,4 @@
+import { validBrief } from '../briefLimit';
 import { subject } from './direction';
 import type { Network, Project } from './local';
 
@@ -32,12 +33,34 @@ export function shortSubject(raw: string) {
   return clean(words.join(' '),44);
 }
 
+// Renderable titles must fit the editor. Never cut through a word or lose the original input.
+function fittingTitle(value:string, question:boolean) {
+  const clause = value.split(/[,;.!?]\s+|\s+(?:and then|including|with a focus on|using)\s+/i)[0];
+  const suffix = question ? '?' : '';
+  const words = clause.replace(/[.?]+$/,'').split(' ');
+  while (words.length && words.join(' ').length + suffix.length > 64) words.pop();
+  while (words.length && /^(?:the|a|an|and|but|to|for|about|from|with|of|on|in|by|or|at|is|are|have|do)$/i.test(words[words.length-1])) words.pop();
+  return words.length ? words.join(' ')+suffix : 'Choose a shorter title';
+}
+
 export function makeGuidance(brief: CreatorBrief) {
-  const topic = clean(brief.topic, 64);
-  if (!topic) return null;
-  const audience = clean(brief.audience, 80) || 'curious newcomers';
+  if (!validBrief(brief.topic)) return null;
+  const fullBrief = brief.topic;
+  const text = fullBrief.trim().replace(/\s+/g, ' ');
+  const audiencePart = text.match(/(?:,\s*|\s+)(?:aimed at|targeting|intended for|for an audience of)\s+(.+)$/i);
+  const main = text.slice(0, audiencePart?.index ?? text.length)
+    .replace(/^(?:please\s+)?(?:make|create|write|produce|film)\s+(?:me\s+)?(?:an?\s+)?(?:(?:engaging|quick|short|vertical|informative|educational|compelling|fun|social)\s+)*(?:video|reel|film|short)\s+(?:explaining|showing|about|on|that explains)\s+/i,'');
+  const subjectText = main.replace(/^(?:explain|show me|tell me)\s+(?=(why|how|what|when|where|who|which)\b)/i,'');
+  // Convert an indirect plural question into a standalone opening.
+  const direct = subjectText.replace(/^(why|how) (?!do |did |does |can |will |should |would |could |are |have )((?:[a-z'-]+ ){0,4}[a-z'-]+s) (have|need|use|work|move|make|change|grow|travel|flash|turn|form)\b/i,'$1 do $2 $3');
+  const ask = /^(why|how|what|where|when|who|which)\b/i.test(subjectText) || /\?$/.test(subjectText);
+  const phrase = ask ? direct.replace(/[.?!]+$/,'') : subjectText;
+  const title = phrase.charAt(0).toUpperCase()+phrase.slice(1)+(ask?'?':'');
+  const candidate = text.length<=64 && main===text && direct===subjectText ? text : title;
+  const topic = candidate.length<=64 ? candidate : fittingTitle(candidate, ask);
+  const audience = clean(brief.audience, 80) || audiencePart?.[1].replace(/[.!]+$/,'') || 'curious newcomers';
   const detail = clean(brief.detail, 64);
-  const family = subject(topic);
+  const family = subject(subjectText);
   const history = family === 'atlas';
   const cars = family === 'garage';
   const cafes = family === 'cup';
@@ -76,12 +99,12 @@ export function makeGuidance(brief: CreatorBrief) {
   }
   // A curated explanation is eligible only for a question about the purpose or origin
   // of a canal towpath. Other questions need a creator-supplied answer.
-  const canal = !detail && /\b(towpaths?|canals?)\b/i.test(topic)
-    && /\b(towpaths?|paths?|footpaths?)\b/i.test(topic)
-    && (/^why (?:do|did|have) canals? (?:have|need) (?:a )?(?:foot|tow)?paths?\b/i.test(topic)
-      || /^why (?:is|was) (?:it|this|the path) called a towpath\??$/i.test(topic)
-      || /^what (?:is|was|were) (?:a |the |canal )*towpaths?(?: used)? for\??$/i.test(topic));
-  const question = /\?$/.test(topic) || /^(why|how|what|where|when|who|which)\b/i.test(topic);
+  const canal = !detail && /\b(towpaths?|canals?)\b/i.test(direct)
+    && /\b(towpaths?|paths?|footpaths?)\b/i.test(direct)
+    && (/^why (?:do|did|have) (?:(?:british|uk|english|welsh|scottish) )?canals? (?:have|need) (?:a )?(?:foot|tow)?paths?(?: beside them| alongside them| along the bank)?[.?!]?$/i.test(direct)
+      || /^why (?:is|was) (?:it|this|the path) called a towpath\??$/i.test(direct)
+      || /^what (?:is|was|were) (?:a |the |canal )*towpaths?(?: used)? for\??$/i.test(direct));
+  const question = ask;
   const label = shortSubject(topic);
   if(canal){
     const hooks=[topic.endsWith('?') ? topic : 'Why do canals have towpaths?', 'How could a horse move a canal boat?', 'Why is it called a towpath?'];
@@ -116,7 +139,7 @@ export function makeGuidance(brief: CreatorBrief) {
     : brief.time === 'medium'
       ? 'One video a week: research one idea, collect your material, edit three scenes, then review and post.'
       : 'Two videos a week: check two ideas, batch your material, edit each in three scenes, then review before posting.';
-  return { topic, audience, detail, directions, recommended, format, plan, canal, question, needsAnswer: question && !canal && !detail };
+  return { fullBrief, topic, audience, detail, directions, recommended, format, plan, canal, question, needsAnswer: question && !canal && !detail };
 }
 
 export function guidedProject(brief: CreatorBrief, selected: number, hookEdit: string, ending = ''): Partial<Project> | null {

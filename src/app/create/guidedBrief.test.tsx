@@ -51,8 +51,9 @@ test('gives three specific directions for history, cars, cafes and arbitrary top
 test('bounds long and hostile text, carries supplied details and makes four editable notes', () => {
   const input = '<img src=x onerror=alert(1)>' + 'x'.repeat(200);
   const draft = guidedProject({ ...brief, topic: input, audience: input, detail: 'Verified detail' }, 2, input);
-  expect(draft?.title).toHaveLength(64);
-  expect(draft?.idea).toHaveLength(44);
+  expect(draft?.title?.length).toBeLessThanOrEqual(64);
+  expect(makeGuidance({...brief, topic: input})?.fullBrief).toBe(input);
+  expect(draft?.idea?.length).toBeLessThanOrEqual(44);
   expect(draft?.words?.[0]).toHaveLength(64);
   expect(draft?.words?.[1]).toBe('Verified detail');
   expect(Object.keys(draft?.notes || {})).toEqual(['YouTube', 'Instagram', 'Facebook', 'TikTok']);
@@ -159,4 +160,28 @@ test('keeps complete hooks and graphic labels for classes outside the example',(
   const question={...brief,topic:'Why do leaves turn red?'};
   expect(makeGuidance(question)?.needsAnswer).toBe(true);
   expect(makeGuidance({...question,detail:'Checked answer'})?.needsAnswer).toBe(false);
+});
+
+test('keeps the brief while separating audience instructions from the title and notes', () => {
+ const topic='Create an engaging short video explaining why British canals have towpaths, aimed at people who enjoy discovering unusual facts about Britain.';
+ const b={...brief,topic};
+ expect(makeGuidance(b)).toMatchObject({fullBrief:topic, audience:'people who enjoy discovering unusual facts about Britain', canal:true});
+ for(const text of [topic,'Why do British canals have towpaths?']){
+   const d=guidedProject({...brief,topic:text},0,'');
+   expect(d?.title).toBe('Why do British canals have towpaths?');
+   expect(d?.words?.[0]).toBe(d?.title);
+   expect(d?.words?.[1]).toMatch(/Horses walked/);
+   expect(JSON.stringify(d)).not.toContain('aimed at');
+ }
+ expect(makeGuidance({...b,audience:'Students'})?.audience).toBe('Students');
+});
+test('unknowns require evidence and extra qualifiers do not trigger the curated answer',()=>{
+ for (const topic of ['Why do British canals have towpaths closed today?', 'Create a short video explaining why lighthouses flash, aimed at sailors.']){
+   expect(makeGuidance({...brief,topic})).toMatchObject({needsAnswer:true,canal:false});
+ }
+});
+test('accepts 500 Unicode code points, rejects overflow without generating a clipped plan',()=>{
+ const topic='🌿'.repeat(500);
+ expect(makeGuidance({...brief,topic})?.fullBrief).toBe(topic);
+ expect(guidedProject({...brief,topic:topic+'a'},0,'')).toBeNull();
 });
