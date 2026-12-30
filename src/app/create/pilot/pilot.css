@@ -11,7 +11,7 @@
 .pilotWelcome .logo{font-size:21px;letter-spacing:-.04em;font-weight:800}
 .pilotWelcome .logo span{color:var(--blue)}.pilotWelcome header button,.pilotWelcome footer button,.pilotWelcome footer small{font-size:13px}
 .pilotWelcome header button{display:flex;align-items:center;gap:6px;color:var(--quiet)}
-.pilotWelcome main{width:min(504px,100% - 40px);margin:0 auto;flex:1;padding:clamp(34px,10svh,120px) 0 50px}
+.pilotWelcome main{overflow:visible;width:min(504px,100% - 40px);margin:0 auto;flex:1;padding:clamp(34px,10svh,120px) 0 50px}
 .pilotWelcome .top{display:flex;gap:12px;align-items:center;height:44px;margin-bottom:16px}
 .pilotWelcome .top button{width:44px;border-radius:50%;border:1px solid var(--edge);background:#fff;display:grid;place-items:center}
 .pilotWelcome .top span{font-size:13px;color:var(--quiet);font-weight:700}
