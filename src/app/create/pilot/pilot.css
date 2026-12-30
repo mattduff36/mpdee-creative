@@ -1,0 +1,86 @@
+.pilotWelcome *{box-sizing:border-box}
+.pilotWelcome{--ink:#10254a;--quiet:#495e79;--blue:#204fc7;--edge:#cbd5e1;--mint:#80f2cd;--paper:#f8f7f3}
+.pilotWelcome{margin:0;background:var(--paper);color:var(--ink);font:500 16px/1.5 var(--font-manrope),sans-serif;min-height:100svh;display:flex;flex-direction:column}
+.pilotWelcome button,.pilotWelcome input,.pilotWelcome textarea{font:inherit;color:inherit}.pilotWelcome button,.pilotWelcome a{touch-action:manipulation}
+.pilotWelcome button{border:0;background:none;cursor:pointer;padding:0;font-weight:700;min-height:44px}
+.pilotWelcome a,.pilotWelcome button.link{color:var(--blue);text-underline-offset:3px;text-decoration:underline;font-weight:700}
+.pilotWelcome :focus-visible{outline:3px solid var(--blue);outline-offset:4px}
+.pilotWelcome ::selection{background:#a6f7dc}.pilotWelcome svg{vertical-align:middle;flex:none}
+.pilotWelcome header,.pilotWelcome footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px max(5vw,22px)}
+.pilotWelcome header{min-height:74px}
+.pilotWelcome .logo{font-size:21px;letter-spacing:-.04em;font-weight:800}
+.pilotWelcome .logo span{color:var(--blue)}.pilotWelcome header button,.pilotWelcome footer button,.pilotWelcome footer small{font-size:13px}
+.pilotWelcome header button{display:flex;align-items:center;gap:6px;color:var(--quiet)}
+.pilotWelcome main{width:min(504px,100% - 40px);margin:0 auto;flex:1;padding:clamp(34px,10svh,120px) 0 50px}
+.pilotWelcome .top{display:flex;gap:12px;align-items:center;height:44px;margin-bottom:16px}
+.pilotWelcome .top button{width:44px;border-radius:50%;border:1px solid var(--edge);background:#fff;display:grid;place-items:center}
+.pilotWelcome .top span{font-size:13px;color:var(--quiet);font-weight:700}
+.pilotWelcome .meter{margin-left:auto;display:flex;gap:5px;width:92px}
+.pilotWelcome .meter i{height:5px;border-radius:4px;background:#d8dee5;flex:1}
+.pilotWelcome .meter .past{background:#31997b}.pilotWelcome .meter .here{background:var(--blue)}
+.pilotWelcome h1,.pilotWelcome h2,.pilotWelcome p{margin:0}.pilotWelcome h1{font-size:36px;letter-spacing:-.04em;line-height:1.17;text-wrap:balance;font-weight:800;margin-bottom:26px}
+.pilotWelcome h1:focus{outline:none}.pilotWelcome h2{font-size:17px;margin:18px 0 5px}
+.pilotWelcome .choice{display:flex;gap:17px;width:100%;padding:20px;align-items:center;text-align:left;border-radius:16px;background:white;border:1px solid var(--edge);font-size:18px;letter-spacing:-.02em;min-height:94px;margin:12px 0;transition:background .15s,border-color .15s}
+.pilotWelcome .choice svg:last-child{margin-left:auto;color:var(--blue)}
+.pilotWelcome .choice .art{width:48px;height:48px}
+.pilotWelcome .choice small{display:block;font-size:14px;font-weight:500;letter-spacing:0;color:var(--quiet);margin-top:2px}
+.pilotWelcome .choice.topic{min-height:76px;padding:15px 18px;font-size:16px;gap:12px}
+.pilotWelcome .choice.topic small{font-size:13px;margin:0;color:var(--blue);font-weight:700}
+@media(hover:hover){.pilotWelcome .choice:hover,.pilotWelcome .top button:hover{background:#f4f8ff;border-color:#6185dc}.pilotWelcome .go:enabled:hover{background:#55e7ba}.pilotWelcome header button:hover,.pilotWelcome footer button:hover{text-decoration:underline}}
+.pilotWelcome button:active{transform:translateY(1px)}.pilotWelcome .go{font-size:16px;width:100%;display:flex;justify-content:center;align-items:center;gap:12px;background:var(--mint);border-radius:12px;min-height:54px;padding:10px 14px;margin-top:18px;color:#092f37;font-weight:800}
+.pilotWelcome .go:disabled{color:#566579;background:#e2e7ed;cursor:default}
+.pilotWelcome .hint,.pilotWelcome .meta,.pilotWelcome dialog p{font-size:14px;color:var(--quiet)}
+.pilotWelcome .meta{display:flex;justify-content:space-between;align-items:center;margin-top:5px;font-size:13px;gap:6px}
+.pilotWelcome textarea,.pilotWelcome input[type=password]{font-size:16px;border:1px solid #9eadc2;background:white;width:100%;padding:15px;border-radius:12px;resize:vertical;display:block;caret-color:var(--blue)}
+.pilotWelcome textarea{min-height:123px}.pilotWelcome textarea::placeholder,.pilotWelcome input::placeholder{color:#62718a}
+.pilotWelcome .center{display:block;margin:10px auto;font-size:14px;text-align:center}
+.pilotWelcome .idea{background:white;border-left:3px solid var(--blue);padding:13px 16px;border-radius:0 10px 10px 0;font-size:17px;overflow-wrap:anywhere;font-weight:700}
+.pilotWelcome .edit{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--quiet)}
+.pilotWelcome .agree{display:flex;gap:10px;align-items:center;min-height:48px;margin-top:12px;font-size:15px}
+.pilotWelcome .agree input{height:22px;width:22px;flex:none;accent-color:var(--blue);margin:0}
+.pilotWelcome label,.pilotWelcome .agree input{cursor:pointer}
+.pilotWelcome footer{border-top:1px solid #dde1e4;color:var(--quiet);justify-content:center;gap:22px;padding:6px 10px;flex-wrap:wrap}
+.pilotWelcome footer small{font-weight:700;display:flex;align-items:center;gap:6px}
+.pilotWelcome footer small:before{content:"";width:7px;height:7px;border-radius:50%;background:#398476}
+.pilotWelcome dialog{width:min(460px,92%);max-height:88dvh;border-radius:18px;padding:24px;background:white;border:0;color:var(--ink)}
+.pilotWelcome dialog::backdrop{background:#081d3a66}.pilotWelcome dialog h2:first-child{font-size:22px;margin-top:0}
+.pilotWelcome .status{color:#12694f;display:flex;align-items:center;gap:8px;font-weight:700;margin:0 0 14px}
+.pilotWelcome #problem{color:#983120;font-size:14px;margin-top:6px}
+@media(max-width:560px){.pilotWelcome header{padding:8px 20px;min-height:60px}.pilotWelcome .logo{font-size:19px}.pilotWelcome main{padding:clamp(18px,5svh,58px) 0 30px}.pilotWelcome h1{font-size:29px;margin-bottom:21px}.pilotWelcome .choice{padding:17px 14px;gap:12px;font-size:16px;min-height:84px}.pilotWelcome .choice small{font-size:13px}.pilotWelcome .choice .art{width:40px;height:40px}.pilotWelcome .top{margin-bottom:14px}.pilotWelcome footer{gap:14px}.pilotWelcome footer button,.pilotWelcome footer small{font-size:12px}.pilotWelcome .choice.topic{font-size:15px}.pilotWelcome .agree{font-size:14px}}
+@media(max-width:355px){.pilotWelcome main{width:calc(100% - 28px)}.pilotWelcome header{padding-inline:14px}.pilotWelcome .choice{gap:8px;padding:14px 10px}.pilotWelcome .choice .art{width:34px}.pilotWelcome .choice small{font-size:12px}.pilotWelcome footer{gap:9px}.pilotWelcome footer button,.pilotWelcome footer small{font-size:11px}.pilotWelcome h1{font-size:26px}}
+@media(max-height:570px){.pilotWelcome main{padding-top:4px}.pilotWelcome .top{margin-bottom:6px}.pilotWelcome h1{font-size:24px;margin-bottom:12px}.pilotWelcome textarea{min-height:78px;height:78px}.pilotWelcome .go{margin-top:8px;min-height:46px}}
+
+.pilotWelcome main[data-view=invite],.pilotWelcome main[data-view=access],.pilotWelcome main[data-view=return]{width:min(440px,100% - 40px);padding-top:clamp(22px,8svh,108px)}
+.pilotWelcome .welcome h1{margin:14px 0 10px;font-size:36px}
+.pilotWelcome .welcome p{color:var(--quiet);line-height:1.55;font-size:16px;max-width:42ch}
+.pilotWelcome .welcome .field{display:block;font-weight:750;font-size:14px;margin:29px 0 8px}
+.pilotWelcome .welcome input{letter-spacing:.06em}
+.pilotWelcome .welcome input::placeholder{letter-spacing:0}
+.pilotWelcome .welcome .go{margin-top:13px}
+.pilotWelcome .sign{display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;color:var(--quiet);margin-top:10px}
+.pilotWelcome .introart{display:block;width:88px;height:66px}
+.pilotWelcome .welcome .small{font-size:14px;margin-top:16px}
+.pilotWelcome #problem:empty{display:none}
+@media(max-width:540px){.pilotWelcome .welcome h1{font-size:29px}.pilotWelcome .welcome p{font-size:15px}.pilotWelcome .introart{width:76px;height:58px}}
+@media(max-width:355px){.pilotWelcome .welcome h1{font-size:25px}.pilotWelcome .welcome p{font-size:14px}}
+@media(max-height:550px){.pilotWelcome main[data-view=invite],.pilotWelcome main[data-view=access],.pilotWelcome main[data-view=return]{padding-top:0}.pilotWelcome .introart{display:none}.pilotWelcome .welcome h1{margin:4px 0 8px;font-size:24px}.pilotWelcome .welcome .field{margin-top:14px}}
+
+.pilotWelcome fieldset{padding:0;border:0;margin:0;min-width:0}
+.pilotWelcome .logo{text-decoration:none;color:var(--ink)}
+.pilotWelcome footer a{font-size:13px}
+.pilotWelcome .top button svg{transform:rotate(180deg)}
+.pilotWelcome p[role=status]:not(:empty),.pilotWelcome .hint{margin-top:14px}
+.pilotWelcome [role=alert],.pilotWelcome p[role=status]{overflow-wrap:anywhere}
+.pilotWelcome button:disabled{cursor:default}
+.pilotWelcome button.link.center{margin-inline:auto}
+.pilotWelcome main[data-typing=yes]{padding-bottom:65svh}
+@media(min-width:701px){.pilotWelcome main[data-typing=yes]{padding-bottom:50px}}
+@media(prefers-reduced-motion:reduce){.pilotWelcome *{transition:none!important}}
+
+.pilotWelcome section[aria-label="AI production team"] button{background:#fff;border:1px solid var(--edge);border-radius:10px;margin:6px 5px 4px 0;padding:9px 13px;color:var(--blue)}
+.pilotWelcome section[aria-label="AI production team"] p{margin-bottom:12px}
+.pilotWelcome section[aria-label="AI production team"] video{display:block;background:#10254a}
+.pilotWelcome .meta{flex-wrap:wrap}
+.pilotWelcome .meta span{white-space:normal}
+.pilotWelcome .hint{line-height:1.45}
+.pilotWelcome .sign{flex-wrap:wrap}

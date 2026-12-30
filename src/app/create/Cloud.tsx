@@ -1,4 +1,5 @@
 'use client';
+import Welcome from './pilot/Welcome';
 import TeamFilm, { type FilmStatus } from './TeamFilm';
 import Calendar from './Calendar';
 import Journal, { type Entry } from './Journal';
@@ -42,7 +43,11 @@ export default function Cloud({
     [issued, issue] = useState(false);
   const [checked, setChecked] = useState(false);
   const panel = useRef<HTMLDetailsElement>(null);
-  useEffect(()=>{if (pilot && panel.current) panel.current.open=true;},[pilot]);
+  useEffect(()=>{
+    if (pilot) void act('read');
+    // Check access only when the pilot is opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[pilot]);
   const running = useRef(false),
     last = useRef(Date.now());
   const tab = useRef('');
@@ -340,6 +345,10 @@ export default function Cloud({
       running.current = false;
     }
   }
+  if(pilot)return <Welcome key={state?.actor??'visitor'} actor={state?.actor??''}
+    signed={!!state} film={state?.film} busy={blocked||waiting} checked={checked}
+    invited={enrol&&invited} invite={invite} change={setInvite} message={msg}
+    act={(op,choice,idea)=>void act(op,undefined,undefined,choice,idea)}/>;
   return (
     <details ref={panel}
       onToggle={(e) => {

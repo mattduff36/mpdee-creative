@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, useRef } from 'react';
 
-const briefs = {
+export const briefs = {
   canal: 'Hidden Britain · Why did horses walk beside canal boats?',
   car: 'Buying a car · What if the mileage drops from 52,000 to 41,000?',
   wind: 'Wind power · How do spinning blades make electricity?',
