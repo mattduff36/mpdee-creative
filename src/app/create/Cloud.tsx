@@ -127,6 +127,13 @@ export default function Cloud({
           consent: true,
           review: 'ai-v1',
         };
+      if (op === 'film' || op === 'withdrawFilm') {
+        if (!state?.film?.requestVersion) {
+          say('Refresh this page to check your current film before continuing.');
+          return;
+        }
+        body.requestVersion = state.film.requestVersion;
+      }
       if ((op === 'film' || op === 'withdrawFilm') && state?.film?.replacement)
         body.replacement = true;
       if (op === 'journal') body.journal = journal;
@@ -176,6 +183,10 @@ export default function Cloud({
       if (!r.ok) {
         if (op === 'film' || op === 'withdrawFilm') {
           if (r.status === 401 || r.status === 403) close();
+          if (r.status === 409) {
+            say('This film has changed. Refresh the page and review its current status.');
+            return;
+          }
           say(
             r.status === 400
               ? 'Check the length of your idea. Leave out contact details, links and special characters.'
@@ -345,7 +356,7 @@ export default function Cloud({
       running.current = false;
     }
   }
-  if(pilot)return <Welcome key={state?.actor??'visitor'} actor={state?.actor??''}
+  if(pilot)return <Welcome key={JSON.stringify([state?.actor,state?.film?.requestVersion])} actor={state?.actor??''}
     signed={!!state} film={state?.film} busy={blocked||waiting} checked={checked}
     invited={enrol&&invited} invite={invite} change={setInvite} message={msg}
     act={(op,choice,idea)=>void act(op,undefined,undefined,choice,idea)}/>;
@@ -449,7 +460,7 @@ export default function Cloud({
           <>
             {state.film && (
               <TeamFilm compact={pilot}
-                key={state.actor + state.film.state + (state.film.replacement ? '-replacement' : '')}
+                key={state.actor + state.film.requestVersion + state.film.state + (state.film.replacement ? '-replacement' : '')}
                 actor={state.actor}
                 film={state.film}
                 act={(op, choice, idea) => void act(op, undefined, undefined, choice, idea)}

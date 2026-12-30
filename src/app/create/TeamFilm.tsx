@@ -7,6 +7,7 @@ export const briefs = {
   wind: 'Wind power · How do spinning blades make electricity?',
 };
 export type FilmStatus = {
+  requestVersion?: string;
   replacement?: boolean;
   state: 'eligible' | 'queued' | 'working' | 'ready' | 'held' | 'withdrawn';
   subject: keyof typeof briefs | 'original' | null;

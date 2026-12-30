@@ -137,7 +137,7 @@ function publicationKey(r: { url: string; network: string }) {
 const input = z.discriminatedUnion('op', [
   z
     .object({
-      op: z.literal('originalFilm'),
+      op: z.literal('originalFilm'), requestVersion: z.string().uuid(),
       replacement: z.literal(true).optional(),
       actor,
       subject: z.literal('original'),
@@ -154,7 +154,7 @@ const input = z.discriminatedUnion('op', [
     .strict(),
   z
     .object({
-      op: z.literal('film'),
+      op: z.literal('film'), requestVersion: z.string().uuid(),
       replacement: z.literal(true).optional(),
       actor,
       subject: z.enum(['canal', 'car', 'wind']),
@@ -162,7 +162,7 @@ const input = z.discriminatedUnion('op', [
       review: z.literal('ai-v1'),
     })
     .strict(),
-  z.object({ op: z.literal('withdrawFilm'), actor, replacement: z.literal(true).optional() }).strict(),
+  z.object({ op: z.literal('withdrawFilm'), actor, requestVersion: z.string().uuid(), replacement: z.literal(true).optional() }).strict(),
   z
     .object({
       op: z.literal('filmPart'),
@@ -593,14 +593,14 @@ export function creatorService(
       if (body.op === 'film' || body.op === 'originalFilm') {
         if (!policy.invites || policy.limit !== 5 || !policy.enrol) return reject(503);
         const result = await pool.query(
-          "update creator_film set state='queued',review_optin='ai-v1',subject=$2,idea=$3,requested=now() where owner_id=$1 and state='eligible' and debited_at is null and (replaced_job is not null)=$4::boolean returning job",
-          [who, body.subject, body.subject === 'original' ? body.idea : null, body.replacement === true],
+          "update creator_film set state='queued',request_version=gen_random_uuid(),review_optin='ai-v1',subject=$2,idea=$3,requested=now() where owner_id=$1 and state='eligible' and debited_at is null and (replaced_job is not null)=$4::boolean and request_version=$5::uuid returning job",
+          [who, body.subject, body.subject === 'original' ? body.idea : null, body.replacement === true, body.requestVersion],
         );
         if (!result.rowCount) return reject(409);
       } else if (body.op === 'withdrawFilm') {
         const result = await pool.query(
-          "update creator_film set state='withdrawn',review_optin=null,subject=null,idea=null,credits=null,movie=null,digest=null,requested=null where owner_id=$1 and state not in ('eligible','withdrawn') and (replaced_job is not null)=$2::boolean",
-          [who, body.replacement === true],
+          "update creator_film set state='withdrawn',request_version=gen_random_uuid(),review_optin=null,subject=null,idea=null,credits=null,movie=null,digest=null,requested=null where owner_id=$1 and state not in ('eligible','withdrawn') and (replaced_job is not null)=$2::boolean and request_version=$3::uuid",
+          [who, body.replacement === true, body.requestVersion],
         );
         if (!result.rowCount) return reject(409);
       } else {
@@ -730,7 +730,7 @@ export function creatorService(
         ? {
             film: (
               await pool.query(
-                'select state,(replaced_job is not null) as replacement,subject,idea,requested,review_optin,credits,digest,octet_length(movie) as bytes,reads from creator_film where owner_id=$1',
+                'select state,request_version as "requestVersion",(replaced_job is not null) as replacement,subject,idea,requested,review_optin,credits,digest,octet_length(movie) as bytes,reads from creator_film where owner_id=$1',
                 [who],
               )
             ).rows[0],
