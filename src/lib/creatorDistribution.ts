@@ -177,10 +177,13 @@ export function distribution(db: Pool, secret: string, request: typeof fetch = f
       if (callback) {
         const state = url.searchParams.get('state') || '';
         if (!/^[\w-]{43}$/.test(state)) return exit('denied');
+        // Consume the callback once, retaining a cancellable row during the exchange.
+        // Disconnect, expiry and a newer connection must each win over a late result.
+        const exchange = 'exchange:' + randomBytes(32).toString('hex');
         const pending = (
           await db.query(
-            'delete from creator_link where owner_id=$1 and session_id=$2 and state_hash=$3 and expires>now() returning sealed',
-            [...ids, hash(state)],
+            'update creator_link set state_hash=$4 where owner_id=$1 and session_id=$2 and state_hash=$3 and expires>now() returning sealed',
+            [...ids, hash(state), exchange],
           )
         ).rows[0];
         const code = url.searchParams.get('code') || '';
@@ -206,10 +209,15 @@ export function distribution(db: Pool, secret: string, request: typeof fetch = f
           return exit('scope');
         const token = z.string().min(10).parse(result.access_token);
         const seconds = Math.min(3600, z.number().int().positive().parse(result.expires_in));
+        const current = await db.query(
+          'select 1 from creator_link where owner_id=$1 and session_id=$2 and state_hash=$3 and expires>now()',
+          [...ids, exchange],
+        );
+        if (!current.rowCount) return exit('denied');
         const account = await channels(token);
         const connected = await db.query(
-          "insert into creator_link(owner_id,session_id,sealed,expires) values($1,$2,$3,now()+$4*interval '1 second') on conflict do nothing returning owner_id",
-          [...ids, seal({ token, ...account }, aad), seconds],
+          "update creator_link set sealed=$3,expires=now()+$4*interval '1 second',state_hash=null where owner_id=$1 and session_id=$2 and state_hash=$5 and expires>now() returning owner_id",
+          [...ids, seal({ token, ...account }, aad), seconds, exchange],
         );
         return exit(connected.rowCount ? 'connected' : 'denied');
       }
