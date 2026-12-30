@@ -1,4 +1,4 @@
-import { auth, origin, owner, deny } from "@/lib/studio";
+import { auth, origin, owner, oddMinuteOwner, deny } from "@/lib/studio";
 export const preferredRegion = "lhr1";
 export async function GET(r: Request) {
   if (new URL(r.url).pathname !== "/api/auth/callback/google") return deny();
@@ -12,17 +12,18 @@ export async function POST(r: Request) {
   )
     return deny();
   const b = await r.json().catch(() => null);
-  if (!b) return deny();
+  if (!b || typeof b !== "object" || Array.isArray(b)) return deny();
+  if ("email" in b || "type" in b || ("workspace" in b && b.workspace !== "odd-minute")) return deny();
+  const recipient = b.workspace === "odd-minute" ? oddMinuteOwner : owner;
   let body;
   switch (path) {
     case "/api/auth/email-otp/send-verification-otp":
-      if (b.email || b.type) return deny();
-      body = { email: owner, type: "sign-in" };
+      body = { email: recipient, type: "sign-in" };
       break;
     case "/api/auth/sign-in/email-otp":
-      if (b.email || typeof b.otp !== "string" || !/^\d{6}$/.test(b.otp))
+      if (typeof b.otp !== "string" || !/^\d{6}$/.test(b.otp))
         return deny();
-      body = { email: owner, otp: b.otp };
+      body = { email: recipient, otp: b.otp };
       break;
     case "/api/auth/sign-in/social":
       body = {

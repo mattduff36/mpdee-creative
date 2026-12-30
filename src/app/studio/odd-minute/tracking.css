@@ -1,0 +1,20 @@
+.st .om-list { margin: 0 0 24px; }
+.om-list article { display:grid; grid-template-columns:1.25fr 1fr 1fr; gap:24px; border-top:1px solid var(--edge); padding:22px 0; align-items:center; }
+.om-list .om-name,.om-list dl { display:flex; gap:16px; align-items:center; }
+.om-list .om-name svg,.om-list a { color:#244bde; flex-shrink:0; }
+.om-list .om-name img { border-radius:8px; object-fit:cover; }
+.om-list dl { margin-top:5px; justify-content:space-between; flex-wrap:wrap; }
+.om-list p,.om-list dt { color:var(--muted); font-size:14px; }
+.om-list dt { text-transform:capitalize; }
+.om-list dd,.om-list a { font-weight:700; }
+.om-list table { width:100%; font-variant-numeric:tabular-nums; }
+.om-list th,.om-list td { padding:10px 0; text-align:right; border-bottom:1px solid var(--edge); }
+.om-list tr>:first-child { text-align:left; }
+@media(max-width:920px) {
+  .om-list article { grid-template-columns:1fr 1fr; gap:16px; }
+  .om-list .om-name { grid-column:1/-1; }
+}
+@media(max-width:600px) {
+  .om-list article { grid-template-columns:1fr; }
+  .om-list dl { gap:6px; }
+}

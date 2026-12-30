@@ -3,7 +3,9 @@ import { betterAuth } from "better-auth";
 import { emailOTP } from "better-auth/plugins";
 import { headers } from "next/headers";
 export const owner = "admin@mpdee.co.uk",
-  channel = "UC164fBTC5cPGU3bjyEcFbPA";
+  channel = "UC164fBTC5cPGU3bjyEcFbPA",
+  oddMinuteOwner = "oddminute@mpdee.co.uk",
+  oddMinuteChannel = "odd-minute";
 export const origin =
   process.env.VERCEL_ENV === "preview"
     ? "https://" + process.env.VERCEL_URL
@@ -77,7 +79,9 @@ function configure() {
         allowedAttempts: 3,
         expiresIn: 300,
         async sendVerificationOTP({ email, otp, type }) {
-          if (email !== owner || type !== "sign-in") throw Error("Forbidden");
+          if ((email !== owner && email !== oddMinuteOwner) || type !== "sign-in") throw Error("Forbidden");
+          const target = email === oddMinuteOwner ? oddMinuteOwner : owner;
+          const subject = email === oddMinuteOwner ? "Odd Minute Studio sign-in code" : "MPDEE Studio sign-in code";
           const r = await fetch("https://api.resend.com/emails", {
             method: "POST",
             headers: {
@@ -86,10 +90,10 @@ function configure() {
             },
             body: JSON.stringify({
               from: process.env.EMAIL_FROM,
-              to: [owner],
-              subject: "MPDEE Studio sign-in code",
+              to: [target],
+              subject,
               text:
-                "Your MPDEE Studio code is " +
+                "Your " + (email === oddMinuteOwner ? "Odd Minute Studio" : "MPDEE Studio") + " code is " +
                 otp +
                 ". It expires in five minutes. If you did not request this, ignore this email.",
             }),
@@ -107,6 +111,10 @@ export function auth() {
 export async function session() {
   const s = await auth().api.getSession({ headers: await headers() });
   return s?.user.email === owner && s.user.emailVerified ? s : null;
+}
+export async function oddMinuteSession() {
+  const s = await auth().api.getSession({ headers: await headers() });
+  return s?.user.email === oddMinuteOwner && s.user.emailVerified ? s : null;
 }
 export const deny = () =>
   Response.json({ error: "Access denied" }, { status: 403 });
