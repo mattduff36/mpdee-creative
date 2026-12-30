@@ -1,24 +1,28 @@
 /** @jest-environment node */
-import { auth, origin, owner, oddMinuteOwner, session, oddMinuteSession } from "@/lib/studio";
+import { beforeAll, expect, test } from "@jest/globals";
+import { origin, owner, oddMinuteOwner, session, oddMinuteSession } from "@/lib/studio";
 import { POST } from "@/app/api/auth/[...all]/route";
 
+// Keep the runtime Jest global so Next.js hoists the mocks before imports.
+declare const jest: typeof import("@jest/globals").jest;
+const mockGetSession = jest.fn<() => Promise<unknown>>();
 jest.mock("pg", () => ({Pool: jest.fn()}));
 beforeAll(() => { process.env.DATABASE_URL = "postgres://mock.neon.tech/test"; });
 jest.mock("next/headers", () => ({headers: async () => new Headers()}));
 jest.mock("better-auth/plugins", () => ({emailOTP: jest.fn()}));
 jest.mock("better-auth", () => ({betterAuth: () => ({
-  api: { getSession: jest.fn() },
+  api: { getSession: mockGetSession },
   handler: async (r: Request) => Response.json(await r.json()),
 })}));
 
-test.each([
+test.each<[string, boolean, boolean, boolean]>([
   [owner,true,true,false],
   [oddMinuteOwner,true,false,true],
   [owner,false,false,false],
   [oddMinuteOwner,false,false,false],
   ["someone@example.com",true,false,false],
-] as const)("verified workspace boundary for %s verified=%s", async (email, emailVerified, main, odd) => {
-  (auth().api.getSession as jest.Mock).mockResolvedValue({user:{email,emailVerified}});
+])("verified workspace boundary for %s verified=%s", async (email, emailVerified, main, odd) => {
+  mockGetSession.mockResolvedValue({user:{email,emailVerified}});
   expect(!!(await session())).toBe(main);
   expect(!!(await oddMinuteSession())).toBe(odd);
 });

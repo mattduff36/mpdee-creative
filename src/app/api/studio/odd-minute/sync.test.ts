@@ -1,3 +1,4 @@
+import { expect, test } from "@jest/globals";
 import { syncSchema } from "@/lib/oddMinute";
 
 const videos = ["01","02","03","04","05"].map(number => ({ number, title:"Film "+number, youtube:null, tiktok:null }));
