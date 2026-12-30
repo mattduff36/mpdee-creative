@@ -730,7 +730,7 @@ export function creatorService(
         ? {
             film: (
               await pool.query(
-                'select state,request_version as "requestVersion",(replaced_job is not null) as replacement,subject,idea,requested,review_optin,credits,digest,octet_length(movie) as bytes,reads from creator_film where owner_id=$1',
+                'select state,request_version as "requestVersion",(replaced_job is not null) as replacement,subject,idea,requested,case when requested<=statement_timestamp() then floor(extract(epoch from (statement_timestamp()-requested))/60)::int end as "requestAgeMinutes",review_optin,credits,digest,octet_length(movie) as bytes,reads from creator_film where owner_id=$1',
                 [who],
               )
             ).rows[0],

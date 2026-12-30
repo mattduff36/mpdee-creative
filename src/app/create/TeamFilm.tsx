@@ -9,6 +9,7 @@ export const briefs = {
 };
 export type FilmStatus = {
   requestVersion?: string;
+  requestAgeMinutes?: number | null;
   replacement?: boolean;
   state: 'eligible' | 'queued' | 'working' | 'ready' | 'held' | 'withdrawn';
   subject: keyof typeof briefs | 'original' | null;

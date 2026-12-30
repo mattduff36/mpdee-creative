@@ -9,6 +9,7 @@ export default function FilmProgress({actor,film,pause,update}:{
  actor:string;film:FilmStatus;pause:boolean;update?:StatusUpdate;
 }){
  const [notice,say]=useState('');
+ const [observation,setObservation]=useState<{source:FilmStatus;age?:number|null}>();
  const stage=steps[film.state];
  const live=stage===1||stage===2;
  const retry=useRef(0);
@@ -57,6 +58,7 @@ export default function FilmProgress({actor,film,pause,update}:{
     if(next.state==='ready'&&(!next.digest||!/^[0-9a-f]{64}$/.test(next.digest)||
        !Number.isSafeInteger(next.bytes)||!next.bytes||next.bytes<1||!Number.isSafeInteger(next.reads)||next.reads<0))throw Error();
     if(next.state!==film.state){stale=true;say('');update?.(next);return}
+    setObservation({source:film,age:next.requestAgeMinutes});
     say('');
    }catch{
     if(fresh())say('Couldn’t check. Showing last confirmed status.');
@@ -76,6 +78,8 @@ export default function FilmProgress({actor,film,pause,update}:{
    for(const name of events)window.removeEventListener(name,visibility);
   };
  },[actor,film,live,pause,update]);
+ const minutes=observation?.source===film?observation.age:film.requestAgeMinutes;
+ const delayed=live&&typeof minutes==='number'&&Number.isSafeInteger(minutes)&&minutes>=(stage===1?1:8);
  const copy={
   queued:['Request received',film.subject==='original'?'Waiting for a fact check. You can close this page and come back later.':'Waiting for production. You can close this page and come back later.'],
   working:['Making and reviewing your video','We’ll check the footage, narration and captions before delivery.'],
@@ -87,7 +91,7 @@ export default function FilmProgress({actor,film,pause,update}:{
  return <div className="filmProgress">
   <div className="stageTop"><span>{stage?'Step '+stage+' of 3':'Film status'}</span>
    {live&&!pause&&update&&film.requestVersion&&!notice&&<span>Updates automatically</span>}</div>
-  <div aria-live="polite" aria-atomic="true"><h2>{copy[0]}</h2><p>{copy[1]}</p>{live&&notice&&<p>{notice}</p>}</div>
+  <div aria-live="polite" aria-atomic="true"><h2>{copy[0]}</h2><p>{copy[1]}</p>{delayed&&<p data-delay>At last check, {minutes} {minutes===1?'minute':'minutes'} had passed since your request. {stage===1?'Production has not started yet.':'Your video is still being prepared.'} There is no need to submit again.</p>}{live&&notice&&<p>{notice}</p>}</div>
   {!!stage&&<ol aria-label="Film progress">{labels.map((label,i)=>
     <li key={label} aria-current={stage===i+1?'step':undefined} className={stage===3||i+1<stage?'done':stage===i+1?'current':''}>
       <span aria-hidden="true">{stage===3||i+1<stage?'✓':i+1}</span>{label}
