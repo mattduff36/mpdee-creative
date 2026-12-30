@@ -1,4 +1,5 @@
 'use client';
+import FilmProgress,{type StatusUpdate} from './pilot/FilmProgress';
 import { useEffect, useState, useRef } from 'react';
 
 export const briefs = {
@@ -19,11 +20,13 @@ export type FilmStatus = {
 };
 export default function TeamFilm({
   compact = false,
+  pauseStatus=false, statusUpdate,
   film,
   actor,
   act,
 }: {
   compact?: boolean;
+  pauseStatus?:boolean;statusUpdate?:StatusUpdate;
   film: FilmStatus;
   actor: string;
   act: (op: string, subject?: string, idea?: string) => void;
@@ -104,7 +107,7 @@ export default function TeamFilm({
         marginBlock: 16,
       }}
     >
-      {compact ? <h3 tabIndex={-1} ref={step}>{film.state==='eligible' ? reviewing?'3 of 3 · Check your request':'2 of 3 · Choose your idea':'Film status'}</h3> : <>
+      {compact && film.state!=='eligible'?<FilmProgress actor={actor} film={film} pause={pauseStatus||busy||removing} update={statusUpdate}/>:compact ? <h3 tabIndex={-1} ref={step}>{film.state==='eligible' ? reviewing?'3 of 3 · Check your request':'2 of 3 · Choose your idea':'Film status'}</h3> : <>
       <h3>AI production team</h3>
       <ol className="productionSteps" aria-label="Latest private production status">
         <li aria-current={film.state === 'eligible' ? 'step' : undefined}>01　Brief</li>
@@ -113,7 +116,7 @@ export default function TeamFilm({
         <li aria-current={film.state === 'ready' ? 'step' : undefined}>04　Private film</li>
       </ol>
       </>}
-      {film.subject && <p>{film.subject === 'original' ? film.idea : briefs[film.subject]}</p>}
+      {!compact && film.subject && <p>{film.subject === 'original' ? film.idea : briefs[film.subject]}</p>}
       {film.state === 'eligible' && (
         <>
           {(!compact || !reviewing) && <div className="briefCard">
@@ -224,23 +227,23 @@ export default function TeamFilm({
           </button></>}
         </>
       )}
-      {film.state === 'queued' && (
+      {!compact && film.state === 'queued' && (
         <p>
           Request received. Waiting for{' '}
           {film.subject === 'original' ? 'a fact review' : 'the next production session'}. You can
           close this page and return later.
         </p>
       )}
-      {film.state === 'working' && (
+      {!compact && film.state === 'working' && (
         <p>Production or review is underway. Your film will appear here if it passes.</p>
       )}
-      {film.state === 'held' && (
+      {!compact && film.state === 'held' && (
         <p>
           Production is on hold. The team could not confirm a finished film. No need to submit
           again. Check film status here later. If you need help, open Privacy and contact Studio.
         </p>
       )}
-      {film.state === 'withdrawn' && <p>Request removed. Your pilot request is closed.</p>}
+      {!compact && film.state === 'withdrawn' && <p>Request removed. Your pilot request is closed.</p>}
       {film.state === 'ready' && (
         <>
           <p>
@@ -263,6 +266,7 @@ export default function TeamFilm({
             </>
           ) : (
             <button
+              className={compact?'openFilm':undefined}
               disabled={busy || film.reads + Math.ceil((film.bytes || 0) / 1048576) > 96}
               onClick={load}
             >
@@ -277,9 +281,11 @@ export default function TeamFilm({
           </p>
         </>
       )}
+      {compact&&film.subject&&film.state!=='withdrawn'&&film.state!=='eligible'&&<details className="filmBrief"><summary>Your request</summary>
+        <p>{film.subject==='original'?film.idea:briefs[film.subject]}</p></details>}
       {film.state !== 'withdrawn' && (!compact || film.state !== 'eligible') && (
         <button disabled={busy} onClick={() => act('read')}>
-          Refresh film status
+          {compact?'Check now':'Refresh film status'}
         </button>
       )}
       {film.state !== 'eligible' && film.state !== 'withdrawn' && (

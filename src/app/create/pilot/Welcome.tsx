@@ -4,6 +4,7 @@ import {useEffect,useRef,useState} from 'react';
 import TeamFilm,{type FilmStatus,briefs} from '../TeamFilm';
 type View='invite'|'access'|'return'|'choice'|'examples'|'own'|'review';
 type Props={
+ statusUpdate:(film:FilmStatus|null)=>void;
  signed:boolean; actor:string; film?:FilmStatus; checked:boolean; invited:boolean;
  invite:string; change:(v:string)=>void; message:string; busy:boolean;
  act:(op:string,subject?:string,idea?:string)=>void;
@@ -12,7 +13,7 @@ const arrow=<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" s
 const mark=<svg className="introart" aria-hidden="true" viewBox="0 0 88 66" stroke="#10254a" strokeWidth="2.3" strokeLinejoin="round" strokeLinecap="round" fill="none"><g transform="rotate(-8 39 35)"><rect x="5" y="15" width="60" height="43" rx="8" fill="#88f3d0"/><path d="M5 29h60M17 29l9-14m6 14 9-14m6 14 9-14"/></g><rect x="17" y="24" width="57" height="39" rx="7" fill="white"/><path d="M41 35v17l14-8.5Z" fill="#2654ce"/><path d="M74 3v9m-4.5-4.5h9M80 18h6m-3-3v6"/></svg>;
 const cards=<svg aria-hidden="true" className="art" viewBox="0 0 48 48" fill="none" stroke="#153569" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="8" width="31" height="26" rx="4" fill="#80f2cd" transform="rotate(-10 20 21)"/><rect x="11" y="13" width="33" height="27" rx="4" fill="white"/><path d="M24 21v11l9-5.5Z" fill="#80f2cd"/></svg>;
 const pencil=<svg aria-hidden="true" className="art" viewBox="0 0 48 48" fill="none" stroke="#153569" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 39q10-6 14-2t23 0" stroke="#80f2cd" strokeWidth="6"/><path d="M10 34l3-10L32 5q2-2 4 0l4 4q2 2 0 4L21 32z" fill="white"/><path d="m13 24 8 8m7-23 8 8M10 34l1-4 3 3z" fill="#153569"/><path d="M28 9l4-4q2-2 4 0l4 4q2 2 0 4l-4 4z" fill="#80f2cd"/></svg>;
-export default function Welcome({signed,actor,film,checked,invited,invite,change,message,busy,act}:Props){
+export default function Welcome({statusUpdate,signed,actor,film,checked,invited,invite,change,message,busy,act}:Props){
  const [page,setPage]=useState<View>(signed?'choice':'invite');
  const [idea,write]=useState('');
  const [topic,pick]=useState<keyof typeof briefs|null>(null);
@@ -61,7 +62,7 @@ export default function Welcome({signed,actor,film,checked,invited,invite,change
  <p className="small">Follow the prompt on your device, just like unlocking it. Keep your passkey synced. Studio cannot recover a lost one.</p>
  <button className="go" disabled={page==='access'&&(!canJoin||!invite.trim())} onClick={()=>act(page==='access'?'register':'login')}>{page==='access'?'Create passkey':'Sign in'} {arrow}</button>
  {page==='access'&&!invite&&<button className="link center" onClick={()=>go('invite')}>Enter your code again</button>}</div>}
- {status?<><h1>Your private video</h1>{film?<TeamFilm compact actor={actor} film={film} act={act}/>:<p>No film offer is available for this account.</p>}</>:signed&&<>
+ {status?<><h1>Your private video</h1>{film?<TeamFilm compact pauseStatus={busy} statusUpdate={statusUpdate} actor={actor} film={film} act={act}/>:<p>No film offer is available for this account.</p>}</>:signed&&<>
  {film?.replacement&&<p>Verified replacement request</p>}
  {page==='choice'&&<><h1>How would you like to start?</h1>
  <button className="choice" onClick={()=>go('examples')}>{cards}<span>Try an example<small>Pick a ready-made topic</small></span>{arrow}</button>

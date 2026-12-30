@@ -4,7 +4,7 @@ import TeamFilm, { type FilmStatus } from './TeamFilm';
 import Calendar from './Calendar';
 import Journal, { type Entry } from './Journal';
 import Destinations from './Destinations';
-import { useRef, useState, useEffect } from 'react';
+import { useCallback, useRef, useState, useEffect } from 'react';
 import { download, initial, Project } from './local';
 type Draft = {
   journal: Entry[];
@@ -85,7 +85,7 @@ export default function Cloud({
       window.removeEventListener('keydown', touch);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state]);
+  }, [state?.actor]);
   useEffect(() => {
     if (!state) return;
     const refresh = () => {
@@ -356,7 +356,15 @@ export default function Cloud({
       running.current = false;
     }
   }
-  if(pilot)return <Welcome key={JSON.stringify([state?.actor,state?.film?.requestVersion])} actor={state?.actor??''}
+  const statusUpdate=useCallback((film:FilmStatus|null)=>{
+    if(running.current||Date.now()-last.current>=900000)return;
+    if(!film){close();say('Session changed. Sign in to check your film.');return}
+    set(previous=>previous&&previous.actor===state?.actor&&previous.film?.requestVersion===film.requestVersion&&
+      ['queued','working'].includes(previous.film?.state||'')?{...previous,film}:previous);
+    // Keep background checks independent of foreground actions and the activity clock.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[state?.actor]);
+  if(pilot)return <Welcome statusUpdate={statusUpdate} key={JSON.stringify([state?.actor,state?.film?.requestVersion])} actor={state?.actor??''}
     signed={!!state} film={state?.film} busy={blocked||waiting} checked={checked}
     invited={enrol&&invited} invite={invite} change={setInvite} message={msg}
     act={(op,choice,idea)=>void act(op,undefined,undefined,choice,idea)}/>;
