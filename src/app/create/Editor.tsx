@@ -43,7 +43,7 @@ export default function Editor({
   business?: boolean;
 }) {
   const [building, build] = useState(business);
-  const [planningOnly, setPlanningOnly] = useState(false);
+  const [planningOnly, setPlanningOnly] = useState(starter);
   const focusApplied=useRef(false);
   useEffect(()=>{
     if (!focusApplied.current || planningOnly) return;
@@ -593,10 +593,14 @@ export default function Editor({
       <h1 tabIndex={-1} ref={heading}>
         {guided ? 'Make your first video' : 'Make a short video'}
       </h1>
-      <p>{!guided && <><Link href="/create/first">Start with a guided idea</Link> · </>}<a href="/create/story" target="_blank" rel="noopener noreferrer">Make a longer story with timed captions and narration (new tab)</a></p>
+      <a className="pilotDoor" href="/create/pilot" target="_blank" rel="noopener noreferrer">
+        <strong>Have an invitation?</strong> Enter your code or sign in with a passkey for a private AI film ↗
+        <small>Opens in a new tab</small>
+      </a>
+      {!guided && <p>{!guided && <><Link href="/create/first">Start with a guided idea</Link> · </>}<a href="/create/story" target="_blank" rel="noopener noreferrer">Make a longer story with timed captions and narration (new tab)</a></p>}
       {guided ? (
         <p className="firstIntro">
-          No sign-in. Save text in this tab by choice before refreshing. Download your video to keep it.
+          Guest · Free, silent video with illustrations. No sign-in. Download to keep it.
         </p>
       ) : (
         <>
@@ -819,7 +823,7 @@ export default function Editor({
           />
         )}
         <section className="screen" id="brandExport">
-          {guided && <h2>2 · Check your video</h2>}
+          {guided && <h2>3 of 3 · Preview and download</h2>}
           <video
             hidden
             ref={player}
@@ -871,7 +875,7 @@ export default function Editor({
           )}
           {guided && (
             <>
-              <h2>3 · Download</h2>
+              <h2>Before you download</h2>
               <label className="firstCheck">
                 <input
                   type="checkbox"
@@ -1371,13 +1375,14 @@ export default function Editor({
           </button>
           <p>
             Optional account · Save online and open the publication calendar to plan dates.
-            Check Creator account for pilot availability. Buffer transfers are on hold. Automatic publishing is
+            Use the invitation link above for the private pilot. Buffer transfers are on hold. Automatic publishing is
             unavailable.
           </p>
         </section>
       )}
       </div>
       <PostReview key={online || "signed-out"} />
+      {guided && <p><a href="/create/story" target="_blank" rel="noopener noreferrer">Longer story with narration (new tab)</a></p>}
       <footer id="privacy">
         <h2>Private by design</h2>
         <p>

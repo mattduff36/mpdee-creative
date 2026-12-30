@@ -9,8 +9,8 @@ export function Modes({mode,setMode}:{mode:Mode;setMode:Dispatch<Mode>}){
  </label>;
 }
 type Scope="motion"|"mixed"|"unspecified";
-type Props={scope:Scope;setScope:Dispatch<Scope>;brief:CreatorBrief;mode:Mode;words:string[];setClose:Dispatch<string>;apply:()=>void};
-export function ProducerReview({scope,setScope,brief,mode,words,setClose,apply}:Props){
+type Props={simple?:boolean;scope:Scope;setScope:Dispatch<Scope>;brief:CreatorBrief;mode:Mode;words:string[];setClose:Dispatch<string>;apply:()=>void};
+export function ProducerReview({simple,scope,setScope,brief,mode,words,setClose,apply}:Props){
  const [index,advance]=useState(0);
  const [kept,keep]=useState(false);
  const [applied,done]=useState(false);
@@ -23,6 +23,8 @@ export function ProducerReview({scope,setScope,brief,mode,words,setClose,apply}:
  const material=needsAsset && choice!=="outline";
  const descriptions=[words.join(" / "),scope==="motion"?"Exact footage required. This is a text plan only.":scope==="mixed"?"Bring your cleared photos and contextual clips. Text plan only.":"Silent illustrated starter with editable text.",brief.production==="voice"?"Your own recording will be needed. The initial preview is silent.":"No automatic voice generation for this draft.","Check the facts and media rights. Applying this plan does not authorise publication."];
  return <div className="guidedSummary">
+  {simple && !needsAsset && mode!=="Let me direct" && <p>Check the wording and facts. You can still edit the video before downloading.</p>}
+  <details open={!simple || needsAsset || mode==="Let me direct"}><summary>Production options</summary>
   <strong>Producer review</strong>
   <small>Local planning · $0 · no credits reserved. No footage or facts verified here.</small>
   <label>Visual requirement
@@ -32,6 +34,7 @@ export function ProducerReview({scope,setScope,brief,mode,words,setClose,apply}:
       <option value="mixed">Documentary with stills and footage</option>
     </select>
   </label>
+  </details>
   {kept?<><p role="status">Plan paused. Enable Remember text before refreshing. Closing this tab can lose edits.</p>
     <button type="button" onClick={()=>keep(false)}>Resume this plan</button></>:<>
    {material&&<div>

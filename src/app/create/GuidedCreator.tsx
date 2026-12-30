@@ -43,7 +43,7 @@ export default function GuidedCreator({ apply, disabled, workspace, current, pen
   const guidance = makeGuidance(brief);
   const [resumable,offer] = useState(false);
   const [applied,mark] = useState(false);
-  useEffect(()=>{pending?.(!applied && (!!brief.topic || resumable));},[pending,applied,brief.topic,resumable]);
+  useEffect(()=>{pending?.(!applied);},[pending,applied,brief.topic,resumable]);
   const active = selection ?? guidance?.recommended ?? 0;
   function update(changes: Partial<CreatorBrief>) {
     if (changes.topic !== undefined) { mark(false); select(null); setHook(''); setEnding(''); setShow(false); }
@@ -52,22 +52,21 @@ export default function GuidedCreator({ apply, disabled, workspace, current, pen
   }
   return (
     <details className="guidedCreator" open={!workspace}>
-      <summary><span>Start with an idea</span><small>{workspace?'New plan for this project':'Get a simple plan · no sign-in'}</small></summary>
+      <summary><span>{workspace?'Start with an idea':applied?'Edit your idea':show?'2 of 3 · Review your scenes':'1 of 3 · What’s your video about?'}</span><small>{workspace?'New plan for this project':'Guest editor'}</small></summary>
       <fieldset disabled={disabled}>
-        <SeriesPlan workspace={workspace} initial={brief.topic.length<=64?brief.topic:''} apply={plan=>{
-          update({topic:plan.topic,audience:plan.audience,objective:plan.objective,detail:plan.detail});
-          setHook(plan.opening);setEnding(plan.ending);setShow(true);
-          requestAnimationFrame(()=>{const el=document.getElementById('starting-scenes');el?.focus({preventScroll:true});el?.scrollIntoView({block:'start'});});
-        }}/>
         {lost && !brief.topic && <p role="status">Your idea could not be restored. Type it below to continue.</p>}
-        <p>Write your idea, review three scenes and download a silent illustrated video. Invitations unlock private AI production.</p>
+        {workspace && <p>Review your idea before replacing this draft.</p>}
+        {!workspace && !brief.topic && !resumable && <button type="button" onClick={()=>{
+          update({topic:'Why do canals have paths beside them?'});
+          document.getElementById('producer-topic')?.focus();
+        }}>Try the canal example</button>}
         <label>
           Your topic
           <textarea rows={brief.topic.length>70?6:3} style={{height:"auto",minHeight:"5em"}} id="producer-topic" value={brief.topic} aria-invalid={!!brief.topic.trim() && !validBrief(brief.topic)} aria-describedby="topic-count" placeholder="e.g. Hidden Britain, cars or cafes"
             onChange={(e) => update({ topic: e.target.value })} />
         </label>
         <BriefCount value={brief.topic} id="topic-count" />
-        <button type="button" className="primary" disabled={!guidance} onClick={() => {
+        {(!show || workspace) && <button type="button" className="primary" disabled={!guidance} onClick={() => {
           setShow(true);
           if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => {
             const target = document.getElementById('starting-scenes');
@@ -76,7 +75,7 @@ export default function GuidedCreator({ apply, disabled, workspace, current, pen
           });
         }}>
           Show my starting plan
-        </button>
+        </button>}
         {guidance?.needsAnswer && <p role="status">You can review the outline now. Add a checked answer before making the video.</p>}
         {current && <GuestMemory data={{brief,active,hook,ending,scope,mode,show,applied}} current={current} offer={offer}
           resume={x=>{
@@ -84,6 +83,11 @@ export default function GuidedCreator({ apply, disabled, workspace, current, pen
             mark(!!x.project); if(x.project)restore?.(x.project);
           }}/>}
         <details className="briefOptions"><summary>Audience, facts, media and direction</summary>
+        <SeriesPlan workspace={workspace} initial={brief.topic.length<=64?brief.topic:''} apply={plan=>{
+          update({topic:plan.topic,audience:plan.audience,objective:plan.objective,detail:plan.detail});
+          setHook(plan.opening);setEnding(plan.ending);setShow(true);
+          requestAnimationFrame(()=>{const el=document.getElementById('starting-scenes');el?.focus({preventScroll:true});el?.scrollIntoView({block:'start'});});
+        }}/>
         <div className="guidedOptions">
           <label>
             Who is it for? <span>(you can change this)</span>
@@ -129,7 +133,8 @@ export default function GuidedCreator({ apply, disabled, workspace, current, pen
         {show && guidance && (
           <div className="guidedResults">
             <div id="starting-scenes" tabIndex={-1} className="sceneReview" style={{scrollMarginTop:24}}>
-              <strong>Your three scenes</strong>
+              {!workspace && <button type="button" onClick={()=>{setShow(false);document.getElementById('producer-topic')?.focus()}}>Back to my idea</button>}
+              <strong style={{display:"block"}}>{workspace?"Your three scenes":"2 of 3 · Your three scenes"}</strong>
               {guidance.fullBrief !== guidance.topic && <div style={{overflowWrap:'anywhere'}}>
                 <details><summary>Original brief and audience</summary>
                   <p>Working title · {guidance.topic}</p>
@@ -183,7 +188,7 @@ export default function GuidedCreator({ apply, disabled, workspace, current, pen
               <small style={{display:"block"}}>{scope==="unspecified"?"Check facts and permissions before sharing. This silent draft uses illustrations.":"This is an outline. Your media requirements remain in effect."}</small>
             </div>
             </details>
-            {!guidance.needsAnswer && <ProducerReview key={JSON.stringify([brief,active,hook,ending,mode,scope])} scope={scope} setScope={setScope} mode={mode} brief={brief}
+            {!guidance.needsAnswer && <ProducerReview simple={!workspace} key={JSON.stringify([brief,active,hook,ending,mode,scope])} scope={scope} setScope={setScope} mode={mode} brief={brief}
               words={guidedProject(brief,active,hook,ending)?.words || []} setClose={setEnding} apply={()=>{
                 const draft=guidedProject(brief,active,hook,ending);
                 if(draft){mark(true);apply(draft);}

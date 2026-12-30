@@ -1,4 +1,23 @@
 @import './hookStudy.css';
+.maker.easyStart, .maker.firstRun {max-width: 850px}
+.maker .pilotDoor {display:block; padding:14px 16px; background:#eaf1ff; border-radius:14px; margin:14px 0; color:#133975; text-decoration:none}
+.maker .pilotDoor strong {display:block; text-decoration:underline}
+.maker .pilotDoor small {display:block}
+.maker .pilotDoor:focus-visible,.maker.easyStart :focus-visible {outline:3px solid #214fc2;outline-offset:3px}
+.maker.easyStart button {margin:5px 4px 5px 0; min-height:44px}
+.maker.easyStart input {max-width:100%}
+.easyStart p:empty {display:none}
+.maker.easyStart button[aria-pressed=true]{background:#153b72;color:white}
+.easyStart [role=status]{margin-block:8px}
+.easyStart .briefCard{padding:10px 0}
+.easyStart .briefCard>p{margin:10px 0}
+.easyStart .briefCard button.primary{width:100%}
+@media(max-width:700px){
+  .maker.easyStart:focus-within{padding-bottom:65vh}
+  .maker.easyStart details{padding:14px}
+  .maker.easyStart textarea{font-size:16px}
+  .maker.easyStart h1{margin-top:16px}
+}
 .maker {
   max-width: 1120px;
   margin: auto;

@@ -17,14 +17,23 @@ export type FilmStatus = {
   reads: number;
 };
 export default function TeamFilm({
+  compact = false,
   film,
   actor,
   act,
 }: {
+  compact?: boolean;
   film: FilmStatus;
   actor: string;
   act: (op: string, subject?: string, idea?: string) => void;
 }) {
+  const [reviewing, review]=useState(false);
+  const step=useRef<HTMLHeadingElement>(null);
+  function go(next:boolean){
+    review(next);
+    approve(false);
+    requestAnimationFrame(()=>{step.current?.focus({preventScroll:true});step.current?.scrollIntoView({block:'start'})});
+  }
   const [original, custom] = useState(false),
     [idea, write] = useState('');
   const [subject, choose] = useState('canal'),
@@ -94,6 +103,7 @@ export default function TeamFilm({
         marginBlock: 16,
       }}
     >
+      {compact ? <h3 tabIndex={-1} ref={step}>{film.state==='eligible' ? reviewing?'3 of 3 · Check your request':'2 of 3 · Choose your idea':'Film status'}</h3> : <>
       <h3>AI production team</h3>
       <ol className="productionSteps" aria-label="Latest private production status">
         <li aria-current={film.state === 'eligible' ? 'step' : undefined}>01　Brief</li>
@@ -101,9 +111,11 @@ export default function TeamFilm({
         <li aria-current={film.state === 'working' ? 'step' : undefined}>03　Make &amp; review</li>
         <li aria-current={film.state === 'ready' ? 'step' : undefined}>04　Private film</li>
       </ol>
+      </>}
       {film.subject && <p>{film.subject === 'original' ? film.idea : briefs[film.subject]}</p>}
       {film.state === 'eligible' && (
         <>
+          {(!compact || !reviewing) && <div className="briefCard">
           <p>
             The team writes the script, selects real footage and adds a British AI voice and
             captions. Your editor text and files stay out of this request.
@@ -130,6 +142,7 @@ export default function TeamFilm({
           </div>
           {original ? (
             <>
+              {compact && <p>Choose a fact we can show. No private details, links or coffee demos.</p>}
               <label>
                 Your idea
                 <textarea
@@ -143,12 +156,13 @@ export default function TeamFilm({
                   }}
                 />
               </label>
-              <p>
+              {compact && <small style={{display:'block'}}>{idea.trim().length}/300 · Minimum 12</small>}
+              {!compact && <p>
                 {idea.trim().length} / 300 characters. Use at least 12. Pick a factual topic that
                 real footage can show. Coffee demonstrations are on hold. Leave out personal or
                 confidential details and links. We check the facts and sources before production. If
                 the idea cannot be verified or filmed, we hold it.
-              </p>
+              </p>}
             </>
           ) : (
             <>
@@ -172,6 +186,14 @@ export default function TeamFilm({
               <p>{briefs[subject as keyof typeof briefs]}</p>
             </>
           )}
+          {compact && <button className="primary" type="button" disabled={original && idea.trim().length<12} onClick={()=>go(true)}>Review my request</button>}
+          </div>}
+          {(!compact || reviewing) && <>
+          {compact && <>
+            <p><strong>{original?'Your idea':'Your example'}</strong><br/>{original?idea.trim():briefs[subject as keyof typeof briefs]}</p>
+            <p>We check the facts and sources. If we cannot verify or film the idea, it stays on hold.</p>
+            <button type="button" onClick={()=>go(false)}>Back to my idea</button>
+          </>}
           <p>
             {film.replacement
               ? 'Your first production failed. You can request one replacement within the remaining pilot budget. Review your new request and consent again.'
@@ -198,7 +220,7 @@ export default function TeamFilm({
             }
           >
             Request my AI film
-          </button>
+          </button></>}
         </>
       )}
       {film.state === 'queued' && (
@@ -214,7 +236,7 @@ export default function TeamFilm({
       {film.state === 'held' && (
         <p>
           Production is on hold. The team could not confirm a finished film. No need to submit
-          again.
+          again. Check film status here later. If you need help, open Privacy and contact Studio.
         </p>
       )}
       {film.state === 'withdrawn' && <p>Request removed. Your pilot request is closed.</p>}
@@ -254,7 +276,7 @@ export default function TeamFilm({
           </p>
         </>
       )}
-      {film.state !== 'withdrawn' && (
+      {film.state !== 'withdrawn' && (!compact || film.state !== 'eligible') && (
         <button disabled={busy} onClick={() => act('read')}>
           Refresh film status
         </button>

@@ -14,6 +14,7 @@ type Draft = {
 };
 type Account = { film?: FilmStatus; actor: string; email: string; projects: Draft[] };
 export default function Cloud({
+  pilot = false,
   draft,
   blocked,
   open,
@@ -23,6 +24,7 @@ export default function Cloud({
 }: {
   apply: (notes: Partial<Project['notes']>) => void;
   tag: (id: string) => void;
+  pilot?: boolean;
   draft: Project;
   blocked: boolean;
   open: (p: Project) => void;
@@ -38,6 +40,9 @@ export default function Cloud({
     [waiting, wait] = useState(false),
     [msg, say] = useState('Check availability to sign in.'),
     [issued, issue] = useState(false);
+  const [checked, setChecked] = useState(false);
+  const panel = useRef<HTMLDetailsElement>(null);
+  useEffect(()=>{if (pilot && panel.current) panel.current.open=true;},[pilot]);
   const running = useRef(false),
     last = useRef(Date.now());
   const tab = useRef('');
@@ -50,6 +55,7 @@ export default function Cloud({
     mail('');
     code('');
     issue(false);
+    setChecked(false);
     admit(false);
     enable(false);
   }
@@ -262,10 +268,12 @@ export default function Cloud({
       }
       if (!result.signed) {
         if (state) close();
+        setChecked(true);
         requireInvite(result.invitation === true);
         admit(result.enrol === true);
         enable(!!result.available);
         say(
+          pilot && !result.available ? result.invitation && result.enrol ? 'Already registered? Sign in below without a code.' : '' :
           result.available
             ? 'Use your email to create or reopen a workspace.'
             : result.invitation
@@ -333,7 +341,7 @@ export default function Cloud({
     }
   }
   return (
-    <details
+    <details ref={panel}
       onToggle={(e) => {
         if (e.target === e.currentTarget && !e.currentTarget.open) setInvite('');
         if (e.target === e.currentTarget && e.currentTarget.open && !state && !ready)
@@ -341,18 +349,18 @@ export default function Cloud({
       }}
     >
       <summary>
-        {state ? 'Creator account · ' + state.email : 'Creator account · online text drafts'}
+        {pilot ? (state?'Your private workspace':'Step 1 of 3 · Get access') : state ? 'Creator account · ' + state.email : 'Creator account · online text drafts'}
       </summary>
-      <p>
+      {pilot ? !state && checked && enrol && invited && <p>Enter your code and follow your device’s prompt. Keep your passkey synced. We can’t restore a lost one.</p> : <p>
         Online accounts are limited to a small pilot. Keep a synced passkey or add a second device.
         We cannot recover lost passkeys. Save up to five projects with titles, captions and
         settings. Footage stays on your device unless you send it to Buffer.
-      </p>
-      <p aria-live="polite">{msg}</p>
+      </p>}
+      <p role="status" aria-live="polite">{msg}</p>
       <fieldset disabled={blocked || waiting}>
         {!state && (
           <>
-            {enrol ? (
+            {checked && (enrol ? (
               <>
                 {invited && (
                   <label>
@@ -378,7 +386,7 @@ export default function Cloud({
               <p>
                 New accounts are closed. You can edit and export on this device without signing in.
               </p>
-            )}
+            ))}
             <button onClick={() => act('login')}>Sign in with passkey</button>
           </>
         )}
@@ -431,14 +439,20 @@ export default function Cloud({
         {state && (
           <>
             {state.film && (
-              <TeamFilm
+              <TeamFilm compact={pilot}
                 key={state.actor + state.film.state + (state.film.replacement ? '-replacement' : '')}
                 actor={state.actor}
                 film={state.film}
                 act={(op, choice, idea) => void act(op, undefined, undefined, choice, idea)}
               />
             )}
-            <p>
+            {pilot && <>
+              {!state.film && <p>There is no film offer showing for this account. Check your account before trying again.</p>}
+              {(state.film?.state==='queued'||state.film?.state==='working') && <p>Return here with your passkey to check progress.</p>}
+              <button onClick={()=>act('logout')}>Sign out</button>
+              <p><a href="/create">Full editor and account settings</a></p>
+            </>}
+            {!pilot && <><p>
               {state.projects.length} of 5 online projects. Sign out on shared devices. Sessions
               last up to one day.
             </p>
@@ -497,12 +511,12 @@ export default function Cloud({
               }}
             >
               Delete account
-            </button>
+            </button></>}
           </>
         )}
-        <button onClick={() => act('read')}>
-          {state ? 'Refresh list' : 'Check account availability'}
-        </button>
+        {(!pilot || (!state && !checked)) && <button onClick={() => act('read')}>
+          {state ? (pilot?'Check film status':'Refresh list') : 'Check account availability'}
+        </button>}
       </fieldset>
     </details>
   );
