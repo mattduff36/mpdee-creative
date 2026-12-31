@@ -681,7 +681,8 @@ export default function Studio({
                           ][i]
                         }
                         <select
-                          value={cfg[k]}
+                          disabled={k === "narrator"}
+                          value={k === "narrator" ? "auto" : cfg[k]}
                           onChange={(e) =>
                             update({
                               ...cfg,
@@ -695,11 +696,11 @@ export default function Studio({
                           {[
                             ["both", "Tuesday", "Friday"],
                             ["manual"],
-                            ["bf_emma", "bf_isabella", "bm_george"],
+                            ["auto"],
                             ["8", "9", "10", "11", "12", "13", "14", "15"],
                           ][i].map((x) => (
                             <option key={x} value={x}>
-                              {x === "both"
+                              {x === "auto" ? "Automatic per video" : x === "both"
                                 ? "Tuesday and Friday"
                                 : x === "automatic"
                                   ? "Codex review"

@@ -123,7 +123,7 @@ export const defaults = {
   approval: "manual",
   frequency: "both",
   duration: 11,
-  narrator: "bf_emma",
+  narrator: "auto",
   telegram: false,
   email: false,
 };

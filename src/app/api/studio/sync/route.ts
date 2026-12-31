@@ -100,7 +100,7 @@ export async function POST(r: Request) {
     await db.query("COMMIT");
     const jobs = collect ? result.rows[0].jobs : result.rows;
     return Response.json({
-      settings: { ...defaults, ...settings, approval:"manual" }, jobs,
+      settings: { ...defaults, ...settings, approval:"manual", narrator:defaults.narrator }, jobs,
       ...(collectOwner && Array.isArray(eventids) ? {
         ownerFilmSignals:eventids.map((event:{id:string})=>event.id),
         ownerFilmWorking:eventids.some((event:{working:boolean})=>event.working),

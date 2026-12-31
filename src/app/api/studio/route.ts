@@ -20,7 +20,7 @@ export async function GET() {
   return Response.json(
     {
       ...row,
-      settings: { ...defaults, ...row.settings, approval:"manual" },
+      settings: { ...defaults, ...row.settings, approval:"manual", narrator:defaults.narrator },
       jobs: jobs.map(j=>ownerRow(j,channel)),
       events,
       history: history.reverse(),
@@ -53,7 +53,7 @@ const change = z.union([
       approval: z.literal("manual"),
       frequency: z.enum(["both", "Tuesday", "Friday"]),
       duration: z.number().int().min(8).max(15),
-      narrator: z.enum(["bf_emma", "bf_isabella", "bm_george"]),
+      narrator: z.literal("auto"),
       telegram: z.boolean(),
       email: z.boolean(),
     }),
