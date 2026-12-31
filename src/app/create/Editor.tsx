@@ -9,6 +9,7 @@ import GuidedCreator from './GuidedCreator';
 import { frames } from './frames';
 import dynamic from 'next/dynamic';
 import { branded } from './brand';
+const TwoShots = dynamic(() => import('./TwoShots'), { ssr: false });
 const Business = dynamic(() => import('./Business'));
 import { PostReview } from './PostReview';
 import Planner from './Planner';
@@ -173,7 +174,9 @@ export default function Editor({
     length <= 60 &&
     (!p.source || (!!duration && p.end <= duration + 0.001));
   const error = (e: unknown) => say(e instanceof Error ? e.message : 'Please retry.');
+  const timedClip = useRef<File | null>(null);
   function clear() {
+    timedClip.current = null;
     controller.current?.abort();
     if (canvas.current)
       canvas.current.getContext('2d')?.clearRect(0, 0, canvas.current.width, canvas.current.height);
@@ -247,6 +250,7 @@ export default function Editor({
     }
   }, [busy, p, time, duration, length, valid, still]);
   async function restore({ draft, assets }: Take) {
+    confirmRights(false);
     const token = generation.current;
     const bitmap = assets.image
       ? await (await import('./device')).picture(assets.image)
@@ -265,7 +269,7 @@ export default function Editor({
     attach(assets.voice || null);
     say('Editable copy opened.');
   }
-  async function select(f: File, restored?: Project) {
+  async function select(f: File, restored?: Project, mixed = false) {
     const prev = p.source && !duration;
     clear();
     const token = generation.current;
@@ -297,11 +301,21 @@ export default function Editor({
       )
         throw Error('Choose a 1–60 second video up to 1080p with a readable duration.');
       const d = Math.min(60, Math.floor(v.duration * 100) / 100);
+      if((mixed||restored)&&v.videoWidth===720&&v.videoHeight===1280&&d<=9&&typeof VideoEncoder!=='undefined'){
+        const {eligible}=await import('./timed')
+        const useClock=await eligible(f)
+        if(token!==generation.current)return
+        if(useClock)timedClip.current=f
+      }
       limit(d);
       rememberClip(f);
+      if(mixed){
+        set({...initial(),title:'My two shots',idea:'',words:['','',''],source:true,start:0,end:d})
+        return
+      }
       if (restored) {
         set(restored);
-        say('Restored clip and trim.');
+        say('Restored clip and trim. Confirm rights for the restored media before exporting.');
         return;
       }
       patch({
@@ -314,7 +328,7 @@ export default function Editor({
       if (token === generation.current) {
         clear();
         patch({ source: false });
-        if (restored) throw e;
+        if (restored || mixed) throw e;
         error(e);
       }
     } finally {
@@ -395,6 +409,19 @@ export default function Editor({
     document.addEventListener('visibilitychange', stop);
     try {
       if (record) {
+        if (p.source && clip && timedClip.current === clip && !branded(p)) {
+          share(null);
+          keep(null);
+          say('Rendering on this device. Keep this tab open.');
+          const {phoneMovie}=await import('./phoneEncode');
+          const result=await phoneMovie(clip,p,bitrate,ac.signal,progress);
+          if(ac.signal.aborted||document.hidden)throw Error('Stopped. No video downloaded.');
+          say('Checking picture and sound before saving…');
+          const {checkPhoneMovie}=await import('./phoneCheck');
+          await checkPhoneMovie(clip,result,p,ac.signal);
+          if(ac.signal.aborted||document.hidden)throw Error('Stopped. No video downloaded.');
+          await deliver(result);return;
+        }
         if (!candidates(!!voice || p.source).length)
           throw Error(
             'Recording is unavailable. Try another browser or download your project and captions.',
@@ -978,6 +1005,14 @@ export default function Editor({
               />
               Smaller export for Buffer drafts · reduced quality, check file size after export
             </label>
+            {!starter&&!business&&!guided&&!online&&!vault&&!p.id&&!clip&&!voice&&!still&&!p.source&&JSON.stringify(p)===JSON.stringify(initial())&&
+              <TwoShots blocked={busy||loading||deviceBusy||rights} useCut={async f=>{
+                if(busy||loading||deviceBusy||rights||clip||voice||still||p.source||JSON.stringify(p)!==JSON.stringify(initial()))return
+                const t=generation.current
+                confirmRights(false)
+                await select(f,undefined,true)
+                if(generation.current===t+1)say('Silent cut added. Check your captions and confirm rights again. Backups contain this cut only.')
+              }}/> }
             <label className="right">
               <input id="producer-rights"
                 type="checkbox"
@@ -1000,7 +1035,7 @@ export default function Editor({
             </label>
             <label>
               Choose video · MP4, WebM or MOV up to 50 MiB
-              <small style={{display:'block'}}>Video stays on this device. Keep your original. Editable backups include all media and settings and must fit within 16 MiB.</small>
+              <small style={{display:'block'}}>Video stays on this device. Keep your original. Editable backups include the current clip and settings and must fit within 16 MiB.</small>
               {clip && clip.size >= 16 * 1048576 && <strong role="status">Too large for backup. Editing and export remain available.</strong>}
               <input id="producer-media"
                 type="file"

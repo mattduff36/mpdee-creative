@@ -151,7 +151,7 @@ export default function Library({
         )}
         {actor && <button onClick={() => run('all')}>Clear all my device copies</button>}
         <p>
-          A .mpdee archive is an unencrypted, editable backup with original media. It excludes
+          A .mpdee archive is an unencrypted, editable backup with the media attached here. For combined shots it contains the finished clip only. Keep both originals and your order file. It excludes
           account details and journals. Keep it private. The social ZIP is for posting only.
         </p>
         <button disabled={!rights || !fits} onClick={() => run('archive')}>

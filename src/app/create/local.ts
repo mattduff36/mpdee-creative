@@ -54,8 +54,9 @@ export function storyboard(p: Project) {
       ? ['Introducing ' + idea, 'Here is what changed.', 'Try it and tell us what you think.']
       : ['How to ' + idea, 'Show the key step up close.', 'Try it yourself. What changed?'];
 }
-export async function inspectFile(file: File) {
-  if (!file.size || file.size > 50 * 1024 * 1024) throw Error('Choose a video up to 50 MiB.');
+export async function inspectFile(file: File, storyboardOnly = false) {
+  const limit = storyboardOnly ? 160 : 50;
+  if (!file.size || file.size > limit * 1024 * 1024) throw Error(`Choose a video up to ${limit} MiB.`);
   const b = new Uint8Array(await file.slice(0, 16).arrayBuffer());
   if (
     !(
