@@ -202,9 +202,11 @@ try {
   assert.equal(attempts, 0);
   const payload = Buffer.alloc(250);
   payload.write('ftyp', 4);
+  let linkVersion = info.linkVersion;
   const draft = (targets: string[], id = project) =>
     call('/buffer', payload, {
       'x-action': 'draft',
+      'x-link-version': linkVersion,
       'content-type': 'video/mp4',
       'x-plan': JSON.stringify({
         targets,
@@ -236,7 +238,10 @@ try {
   actor = (await (await call('')).json()).actor;
   assert(actor && actor !== first.actor);
   assert.equal(await end((await begin()) + '&code=example'), '/create?buffer=connected');
-  assert.deepEqual((await (await social('status')).json()).history, []);
+  const secondInfo = await (await social('status')).json();
+  assert.deepEqual(secondInfo.history, []);
+  assert.equal((await draft(['facebook'])).status, 412);
+  linkVersion = secondInfo.linkVersion;
   assert.equal((await draft(['facebook'])).status, 409);
   assert.deepEqual((await (await calendar({ action: 'list' })).json()).items, []);
   assert.equal((await calendar({ action: 'cancel', id })).status, 404);
@@ -273,7 +278,9 @@ try {
   await auth({ op: 'delete', actor });
   ({ cookie, actor, token } = first);
   assert.equal(attempts, 5);
-  await social('disconnect');
+  assert.equal((await call('/buffer', '', {
+    'x-action': 'disconnect', 'x-link-version': info.linkVersion,
+  })).status, 200);
   assert.equal(
     (await (await calendar({ action: 'list' })).json()).items[0].payload.targets[0].linked,
     false,

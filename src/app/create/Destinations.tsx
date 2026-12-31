@@ -9,6 +9,7 @@ const services: Record<string, Network> = {
 };
 type LinkInfo = {
   connected: boolean;
+  linkVersion?: string;
   expires: string;
   channels: { id: string; service: string; name: string }[];
   history: { channel: string; receipt: string; result: string; created: string }[];
@@ -81,6 +82,7 @@ export default function Destinations({
     say('Checking Buffer…');
     try {
       const headers: Record<string, string> = { 'x-action': op, 'x-creator': actor };
+      if (op === 'disconnect' || op === 'draft') headers['x-link-version'] = info?.linkVersion || '';
       let body: File | undefined;
       if (op === 'draft') {
         if (!project || !file || !valid) throw Error();
@@ -122,6 +124,13 @@ export default function Destinations({
           );
           return;
         }
+        if (res.status === 412) {
+          update(null);
+          pick([]);
+          agree(false);
+          say('Your Buffer connection changed. Refresh destinations and check receipts before continuing.');
+          return;
+        }
         if (res.status === 409) {
           say(
             'Already attempted, changed project or changed destination. Check Buffer before taking further action.',
@@ -143,6 +152,14 @@ export default function Destinations({
         throw Error();
       }
       const data = await res.json();
+      if (op === 'status' && data.connected && (typeof data.linkVersion !== 'string' || !/^[a-f0-9]{64}$/.test(data.linkVersion))) {
+        update(null);
+        pick([]);
+        agree(false);
+        setUrl('');
+        say('Connection version unavailable. Refresh destinations in a moment. You can revoke access in Buffer settings.');
+        return;
+      }
       if (op === 'connect') {
         if (new URL(data.url).origin !== 'https://auth.buffer.com') throw Error();
         setUrl(data.url);

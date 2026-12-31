@@ -106,15 +106,37 @@ export function distribution(db: Pool, secret: string, request: typeof fetch = f
     if (!callback && (!op || !['connect','disconnect','status','calendar','draft'].includes(op))) return reply({}, 400);
     const ids = [actor, sid],
       aad = JSON.stringify(ids);
-    const disconnect = () =>
-      db.query('delete from creator_link where owner_id=$1 and session_id=$2', ids);
+    const version = (sealed: string) =>
+      createHmac('sha256', secret).update(JSON.stringify(['creator-link-version', actor, sid, sealed])).digest('hex');
     const outstanding = new Map<string, string>();
     let providerStatus = 0,
       activeSeal = '';
-    async function call(target: string, init: RequestInit) {
+    async function call(target: string, init: RequestInit, delivery?: string) {
       if (!(await allow('social-total', 60, 86400)) || !(await allow('social-burst', 15, 900))) {
         providerStatus = 429;
         throw Error('capacity');
+      }
+      // Rate checks may have yielded while a creator disconnected or replaced access.
+      if (delivery !== undefined) {
+        const digest = outstanding.get(delivery);
+        if (!digest || !activeSeal) throw Error('Missing reservation');
+        // Serialize the final decision with replacement or disconnect. Never hold a lock over HTTP.
+        const claimed = await db.query(
+          "with current_link as (select 1 from creator_link where owner_id=$1 and session_id=$2 and sealed=$3 and state_hash is null and expires>now() for update) " +
+          "update creator_delivery set result='Unconfirmed - check Buffer' where owner_id=$1 and channel=$4 and digest=$5 and result='Reserved' and exists(select 1 from current_link)",
+          [...ids, activeSeal, delivery, digest],
+        );
+        if (claimed.rowCount !== 1) {
+          providerStatus = 401;
+          throw Error('Draft permission changed');
+        }
+        outstanding.delete(delivery);
+      } else if (activeSeal && !(await db.query(
+        'select 1 from creator_link where owner_id=$1 and session_id=$2 and sealed=$3 and state_hash is null and expires>now()',
+        [...ids, activeSeal],
+      )).rowCount) {
+        providerStatus = 401;
+        throw Error('Connection changed');
       }
       const result = await request(target, {
         ...init,
@@ -132,11 +154,11 @@ export function distribution(db: Pool, secret: string, request: typeof fetch = f
       if (!result.ok) throw Error('provider');
       return result.json();
     }
-    async function graphql(token: string, query: string, variables: object = {}) {
+    async function graphql(token: string, query: string, variables: object = {}, delivery?: string) {
       const result = await call('https://api.buffer.com', {
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
         body: JSON.stringify({ query, variables }),
-      });
+      }, delivery);
       if (result.errors?.length || !result.data) throw Error('provider');
       return result.data;
     }
@@ -222,7 +244,18 @@ export function distribution(db: Pool, secret: string, request: typeof fetch = f
         return exit(connected.rowCount ? 'connected' : 'denied');
       }
       if (op === 'disconnect') {
-        await disconnect();
+        const expected = r.headers.get('x-link-version');
+        if (!expected || !/^[a-f0-9]{64}$/.test(expected)) return reply({}, 412);
+        const current = (await db.query(
+          'select sealed from creator_link where owner_id=$1 and session_id=$2 and state_hash is null',
+          ids,
+        )).rows[0];
+        if (!current || version(current.sealed) !== expected) return reply({}, 412);
+        const removed = await db.query(
+          'delete from creator_link where owner_id=$1 and session_id=$2 and state_hash is null and sealed=$3',
+          [...ids, current.sealed],
+        );
+        if (removed.rowCount !== 1) return reply({}, 412);
         return reply({ connected: false });
       }
       await db.query('delete from creator_link where expires<=now()');
@@ -414,12 +447,14 @@ export function distribution(db: Pool, secret: string, request: typeof fetch = f
         const info = read(link.sealed, aad);
         return reply({
           connected: true,
+          linkVersion: version(link.sealed),
           expires: link.expires,
           channels: info.channels,
           history: recent.rows,
         });
       }
       if (!link) return reply({ connected: false }, 401);
+      if (r.headers.get('x-link-version') !== version(link.sealed)) return reply({}, 412);
       activeSeal = link.sealed;
       const account = read(link.sealed, aad);
       if (op !== 'draft' || r.headers.get('content-type') !== 'video/mp4') return reply({}, 400);
@@ -530,15 +565,11 @@ export function distribution(db: Pool, secret: string, request: typeof fetch = f
           assets: [{ video: { id: id.parse(asset.id) } }],
           metadata: { [c.service]: meta },
         };
-        await db.query(
-          "update creator_delivery set result='Unconfirmed � check Buffer' where owner_id=$1 and channel=$2 and digest=$3",
-          [actor, c.id, p.digest],
-        );
-        outstanding.delete(c.id);
         const result = await graphql(
           account.token,
           'mutation Draft($input:CreatePostInput!){createPost(input:$input){... on PostActionSuccess{post{id status}} ... on MutationError{message}}}',
           { input },
+          c.id,
         );
         const post = result.createPost?.post;
         if (!post || post.status !== 'draft') continue;
