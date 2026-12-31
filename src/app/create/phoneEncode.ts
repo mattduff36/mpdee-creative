@@ -28,7 +28,7 @@ export async function phoneMovie(file:File,project:Project,rate:number,signal:Ab
         try { draw(frame,project,sample.timestamp,undefined,image); } finally {image.close()}
         return frame;
       }},
-    audio:{codec:'aac',bitrate:128000},showWarnings:false});
+    audio:{codec:'aac',bitrate:128000,forceTranscode:true},showWarnings:false});
   if(!job.isValid||!job.utilizedTracks.includes(track)||(sound&&!job.utilizedTracks.includes(sound)))
     throw Error('Cannot preserve the recording in this browser. Keep your original and try Chrome on desktop.');
   job.onProgress=n=>progress(Math.round(100*n));
